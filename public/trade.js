@@ -8,11 +8,11 @@ const GOODS = ['Bread', 'Cloth', 'Tools', 'Spice'], BASE = [4, 7, 11, 16], MAKE 
 SL.GOODS = GOODS; const TR = SL.TRADE = { W, H, CS, BASE, MAKE, NAMES, N: 20, MAXT: 7 };
 const lay = (name, L) => ({ name, w: W, h: H, t: L.join('') });
 const LAYS = {
-  valley: lay('Valley', ['..mm..f...', '.B====f.C.', '.=..=.ff=.', '.=..=...=.', 'f=ff=====.', 'x=f.=...=.', '.=..=.m.=.', '.T===.m.=.', 'f...=.mm=.', '....====S.', '.ww..=....', '.www.B....']),
+  valley: lay('Valley', ['..mm..f...', '.B===.f.C.', '.=..=.ff=.', '.=..=...=.', 'f=ff=====.', 'x=f.=...=.', '.=..=.m.=.', '.T===.m.=.', 'f...=.mm=.', '....====S.', '.ww..=....', '.www.B....']),
   river: lay('The bridge', ['.B...==C..', '.=====....', '.=...=.f..', '.=...=.ff.', '.S...=..f.', 'wwwww=wwww', 'wwwww=wwww', '..x..=..T.', '..f..====.', 'ff...=..=.', '.C====..=.', '........B.']),
   pass: lay('Bandit pass', ['.C======B.', '.=......=.', '.=.mmm..=.', '.=mmxmm.=.', '.=m.=.m.=.', '.T==x===S.', '.=m.=.m.=.', '.=mm=mm.=.', '.=.m=m..=.', '.=..=...=.', '.B======C.', '..........']),
   coast: lay('Coast road', ['wwwwwwwwww', 'wS==..==Tw', 'w.w=..=w.w', 'www=..=www', 'ww.====.ww', 'w..=ff=..w', 'w.C=ff=B.w', 'w..=xx=..w', 'ww.====.ww', 'www.==.www', 'wwwC==Bwww', 'wwwwwwwwww']),
-  harbor: lay('Harbors', ['.B====f...', '..=..=.ff.', '..=..C....', 'wwDwwwwwww', 'wwDwwwwwww', 'wS=wwwwTww', 'wwwwwmmwww', 'wwwwwwwwww', 'wwwDwwwwww', '.C==....f.', '.=...=B=..', '.====..=.x'])
+  harbor: lay('Harbors', ['.B====f...', '..=..=.ff.', '..=..C....', 'wwDwwwwwww', 'wwDwwwwwww', 'wS=wwwwTww', 'wwwwwmmwww', 'wwwwwwwwww', 'wwwDwwwwww', '.C==....f.', '.=...=B...', '.====....x'])
 };
 /* the quickest way between every two towns */
 const RT = new Map();

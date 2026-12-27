@@ -347,7 +347,7 @@ function renderHome() {
   <div id="mapCards"></div>
   <div class="sec"><h3>Arena</h3></div>
   <div class="pz" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><h4>Campaigns, cups and trophies</h4><p id="arL" style="margin:2px 0 0"></p></div><button class="pri" id="arB">Open</button></div>
-  <div class="sec"><h3>Puzzles</h3><span class="sp"></span>${S.puzzles.length > 1 ? '<button id="ordB">Reorder</button>' : ''}<button id="genB">Generate</button><button class="pri" id="newPz">+ New level</button></div>
+  <div class="sec" style="flex-wrap:wrap"><h3 style="flex:1 0 100%">Puzzles</h3>${S.puzzles.length > 1 ? '<button id="ordB">Reorder</button>' : ''}<button id="genB">Generate</button><span class="sp"></span><button class="pri" id="newPz" style="white-space:nowrap">+ New level</button></div>
   <div class="pzl">${S.puzzles.map(p => `<article class="pz"><canvas data-th="${esc(p.id)}"></canvas><div>
       <h4>${esc(p.name)}</h4><p>${esc(p.blurb || SL.GOALS[p.goal])}</p>
       <div><span class="tag">${esc(p.goal === 'survive' ? ((p.surviveNeed || (p.mode === 'shared' ? 'all' : 'self')) === 'all' ? 'Survive as a team' : 'Survive alone') + ' · ' + p.time + 's' : SL.GOALS[p.goal])}</span><span class="tag">${esc(SL.MODES[SL.effectiveMode(p)])}</span>${varyOn(p) && !SL.varyWhy(p) ? '<span class="tag">5 variations</span>' : ''}<span data-st="${esc(p.id)}">${pzStatus(p)}</span>${banTags(p)}</div>

@@ -6,9 +6,10 @@
 const SL = G.SL; SL.SIMS = SL.SIMS || {};
 /* a small brain with memory: senses → hidden layer (which also sees its own last state) → actions */
 SL.simSize = d => d.IN * d.HID + d.HID * d.HID + d.HID + d.HID * d.OUT + d.OUT + (d.tail ? SL.simSize(d.tail) : 0); // tail: a second small brain behind the first, for a second kind of body
+const HB = new Float64Array(64), NZ = new Int32Array(256);
 SL.simNet = function (d, w, x, mem, out) {
-  const I = d.IN, H = d.HID, O = d.OUT, h = SL.simH || (SL.simH = new Float64Array(64)); let p = 0;
-  for (let j = 0; j < H; j++) { let s = 0; for (let i = 0; i < I; i++) s += w[p++] * x[i]; h[j] = s; }
+  const I = d.IN, H = d.HID, O = d.OUT, h = HB, nz = NZ; let p = 0, m = 0; for (let i = 0; i < I; i++) if (x[i] !== 0) nz[m++] = i; // most senses are silent most of the time, and nothing times anything is nothing
+  for (let j = 0; j < H; j++) { let s = 0; for (let k = 0; k < m; k++) { const i = nz[k]; s += w[p + i] * x[i]; } p += I; h[j] = s; }
   for (let j = 0; j < H; j++) { let s = 0; for (let k = 0; k < H; k++) s += w[p++] * mem[k]; h[j] += s; }
   for (let j = 0; j < H; j++) h[j] = Math.tanh(h[j] + w[p++]);
   for (let j = 0; j < H; j++) mem[j] = h[j];
