@@ -343,7 +343,7 @@ function renderHome() {
   <div class="row" style="margin-top:10px"><button id="scoreB">Crew scorecard</button><button id="bakB">Backups</button><button id="movB">Save &amp; move</button><button id="planB">Training plan</button></div>
   <div class="sec"><h3>Simulations</h3><span class="muted small">their own worlds and brains</span></div>
   <div id="simCards"></div>
-  <div class="sec"><h3>Puzzles</h3><span class="sp"></span>${S.puzzles.length > 1 ? '<button id="ordB">Reorder</button>' : ''}<button class="pri" id="newPz">+ New puzzle</button></div>
+  <div class="sec"><h3>Puzzles</h3><span class="sp"></span>${S.puzzles.length > 1 ? '<button id="ordB">Reorder</button>' : ''}<button id="genB">Generate</button><button class="pri" id="newPz">+ New puzzle</button></div>
   <div class="pzl">${S.puzzles.map(p => `<article class="pz"><canvas data-th="${esc(p.id)}"></canvas><div>
       <h4>${esc(p.name)}</h4><p>${esc(p.blurb || SL.GOALS[p.goal])}</p>
       <div><span class="tag">${esc(p.goal === 'survive' ? ((p.surviveNeed || (p.mode === 'shared' ? 'all' : 'self')) === 'all' ? 'Survive as a team' : 'Survive alone') + ' · ' + p.time + 's' : SL.GOALS[p.goal])}</span><span class="tag">${esc(SL.MODES[SL.effectiveMode(p)])}</span>${varyOn(p) && !SL.varyWhy(p) ? '<span class="tag">5 variations</span>' : ''}<span data-st="${esc(p.id)}">${pzStatus(p)}</span>${banTags(p)}</div>
@@ -358,6 +358,7 @@ function renderHome() {
   if (S.ready) setTimeout(() => { if (S.view === 'home') rateMissing(); }, 1500);
   sims.cards($('#simCards')); $('#scoreB').onclick = () => tools.openScore(); $('#bakB').onclick = () => tools.openBackups(); $('#movB').onclick = () => move.open(); $('#planB').onclick = () => plan.open(); plan.chip(); tools.updChip();
   if ($('#ordB')) $('#ordB').onclick = openOrder;
+  $('#genB').onclick = () => gen.open();
   $('#newPz').onclick = () => {
     const p = SL.blankPuzzle(12, 16); p.name = 'My puzzle ' + (1 + Math.max(0, ...S.puzzles.map(q => +((/^My puzzle (\d+)$/.exec(q.name) || [])[1] || 0))));
     S.puzzles.push(p); persist('pz', p); saveOrder(); S.undo = []; S.showIssues = false; setView('build', p.id);
@@ -1817,7 +1818,8 @@ const recap = SL.labRecap({ $, S, esc, pct, sheet, persist, encSpec, decSpec, cu
 const tools = SL.labTools({ $, S, esc, pct, sheet, toast, persist, encSpec, decSpec, memOf, litePz, jobTh, playSpec, setView, openTrain, commitCareer, dropTrainer, curPz, names, DPR, fitCanvas, inView, pzSig, unpack, isTeam, recordOf, serialCrew, deCrew, pzDocs, flushConsol: () => flushConsol(), refreshHome: () => { heroBrains = null; if (S.view === 'home') renderHome(); }, bak: id => db && uid0 && dbLive ? db.collection('data/users/' + uid0 + '/backup/' + id) : null, hist: pid => db && uid0 ? db.collection('data/users/' + uid0 + '/hist/' + pid) : null, dbQueue, setPaused: v => setPaused(v), updStart: () => updStart() });
 
 const sub = k => id => db && uid0 && dbLive ? db.collection('data/users/' + uid0 + '/' + k + '/' + id) : null;
-const sims = SL.labSims({ $, S, esc, pct, sheet, toast, fitCanvas, DPR, setView, dbQueue, renderTop, simTh: on => { if (!S.sth) { S.sth = new SL.Thread(m => sims.got(m)); setPower(); } return S.sth; } });
+const sims = SL.labSims({ persist, $, S, esc, pct, sheet, toast, fitCanvas, DPR, setView, dbQueue, renderTop, simTh: on => { if (!S.sth) { S.sth = new SL.Thread(m => sims.got(m)); setPower(); } return S.sth; } });
+const gen = SL.labGen({ $, S, esc, sheet, toast, persist, saveOrder, setView, DPR });
 const plan = SL.labPlan({ $, S, esc, sheet, toast, persist, rateNowOf, plural, openTrain, refresh: () => { if (S.view === 'train') { const b = $('#pp'); if (b) b.textContent = S.tv.paused ? '▶' : '⏸'; updStart(); updEnd(); updStatus(); } } });
 const move = SL.labMove({ $, S, esc, sheet, toast, commitCareer, dropTrainer, settle, flushConsol: () => flushConsol(), main: () => dbLive ? col : null, root: () => p => db.collection('data/users/' + uid0 + '/' + p), hist: sub('hist'), rec: sub('recap'), bak: sub('backup') });
 

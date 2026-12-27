@@ -25,10 +25,11 @@ SL.simPlay = (id, opts, who, seed) => { const g = SL.SIMS[id].make(opts, who, se
    - a new best has to win a fresh exam against the best so far
    - the rating is measured against scripted players only. They never change, so it can't be fooled by everyone improving at once */
 const seeded = a => { const f = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return f; };
+SL.SIMRULES = { wild: [['food', 'Food', .4, 3, .1, 1.6, '×'], ['mut', 'How different the young are', .2, 3, .1, 1, '×'], ['meat', 'What a catch is worth', .3, 2.5, .1, 1, '×'], ['tire', 'What moving costs', .3, 2.5, .1, 1, '×'], ['life', 'How long they live', .3, 3, .1, 1, '×']] };
 SL.SimTrainer = class {
   constructor(id, crew, o) {
     o = o || {}; const d = this.d = SL.SIMS[id]; this.id = this.simId = id; this.crew = crew; this.opts = SL.simOpts(id, o.opts); this.rng = seeded(o.seed || (Date.now() & 0x7fffffff)); this.par = o.par || null;
-    this.P = d.P || 24; this.N = SL.simSize(d); this.gen = o.gens || 0; this.rates = (o.rates || []).slice(); this.log = []; this.old = [0, 1, 2].map(s => ((o.old || [])[s] || []).map(w => this.fit1(w)).filter(Boolean));
+    this.P = d.P || 24; this.K = d.many ? d.many(this.opts) : d.K || 3; this.N = SL.simSize(d); this.gen = o.gens || 0; this.rates = (o.rates || []).slice(); this.log = []; this.old = [0, 1, 2].map(s => ((o.old || [])[s] || []).map(w => this.fit1(w)).filter(Boolean));
     this.bots = Object.keys(d.bots || {});
     this.pops = [0, 1, 2].map(s => {
       const t = crew[s].traits, sig = .08 + .22 * t.curiosity, b = o.brains && o.brains[s] ? this.fit1(o.brains[s]) : null;
@@ -55,8 +56,8 @@ SL.SimTrainer = class {
     return L;
   }
   step() { // one generation
-    const P = this.P, K = this.d.K || 3, L = [], idx = [];
-    for (let s = 0; s < 3; s++) { const b0 = this.seed() * 12, T = Array.from({ length: K }, (_, i) => ({ co: this.company(s), sd: this.d.even ? b0 + i : this.seed(), r: this.d.even ? 0 : Math.floor(this.rng() * 6) })); this.pops[s].M.forEach((w, k) => T.forEach(t => { const q = this.seat(s, w, t.co, t.r); L.push({ who: q.who, sd: t.sd }); idx.push([s, k, q.at]); })); }
+    const P = this.P, K = this.K, L = [], idx = [];
+    for (let s = 0; s < 3; s++) { const b0 = this.seed() % 1e7 * K, T = Array.from({ length: K }, (_, i) => ({ co: this.company(s), sd: this.d.even ? b0 + i : this.seed(), r: this.d.even ? 0 : Math.floor(this.rng() * 6) })); this.pops[s].M.forEach((w, k) => T.forEach(t => { const q = this.seat(s, w, t.co, t.r); L.push({ who: q.who, sd: t.sd }); idx.push([s, k, q.at]); })); }
     const R = this.games(L), F = [0, 1, 2].map(() => new Float64Array(P)); this.style = this.style || [null, null, null];
     R.forEach((r, i) => { const [s, k, at] = idx[i]; F[s][k] += r.score[at] / K; });
     for (let s = 0; s < 3; s++) {
@@ -76,7 +77,7 @@ SL.SimTrainer = class {
   exam(s, a, b) {
     let d = 0, dd = 0, n = 0; if (a.every((v, i) => v === b[i])) return false;
     for (const N of [12, 36]) {
-      const L = [], b0 = this.seed() * 12; for (let i = 0; i < N; i++) { const co = this.company(s), sd = this.d.even ? b0 + i : this.seed(), r = this.d.even ? 0 : i; for (const w of [a, b]) { const q = this.seat(s, w, co, r); L.push({ who: q.who, sd, at: q.at }); } }
+      const L = [], b0 = this.seed() % 1e7 * this.K; for (let i = 0; i < N; i++) { const co = this.company(s), sd = this.d.even ? b0 + i : this.seed(), r = this.d.even ? 0 : i; for (const w of [a, b]) { const q = this.seat(s, w, co, r); L.push({ who: q.who, sd, at: q.at }); } }
       const R = this.games(L); for (let i = 0; i < N; i++) { const x = R[2 * i].score[L[2 * i].at] - R[2 * i + 1].score[L[2 * i + 1].at]; d += x; dd += x * x; n++; }
       if (d <= (N === 12 ? 0 : 1.3 * Math.sqrt(Math.max(0, dd - d * d / n)))) return false;
     }

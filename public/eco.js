@@ -45,7 +45,7 @@ SL.Eco = class {
   step() {
     this.t++; const C = this.C, P = this.P, grid = new Array(GW * GH), pg = new Array(GW * GH), at = (x, y) => Math.floor(y / CELL) * GW + Math.floor(x / CELL);
     for (const c of C) { const i = at(c.x, c.y); (grid[i] || (grid[i] = [])).push(c); } for (const p of P) { const i = at(p.x, p.y); (pg[i] || (pg[i] = [])).push(p); }
-    const born = [];
+    const born = [], meat = this.opts.meat ?? 1, tire = this.opts.tire ?? 1, life = this.opts.life ?? 1;
     for (const c of C) {
       if (c.e <= 0) continue; c.px = c.x; c.py = c.y; c.age++; if (c.bite > 0) c.bite--;
       const cx = Math.floor(c.x / CELL), cy = Math.floor(c.y / CELL), herb = c.b[0] < .7; let p1 = null, pd = 36, q1 = null, qd = 49, h1 = null, hd = 49, kin = 0;
@@ -57,9 +57,9 @@ SL.Eco = class {
         X[k++] = Math.min(2, c.e / (60 * c.b[1])) - .5; X[k++] = c.v; X[k++] = Math.min(1, kin / 6); X[k++] = c.b[0] * 2 - 1; X[k++] = 1; SL.simNet(D, c.w, X, c.mem, O); c.o0 = O[0]; c.o1 = O[1];
       }
       c.a += (c.o0 || 0) * 3 * DT; c.v = Math.max(0, .5 + .5 * (c.o1 || 0)); const s = c.v * c.b[2] * 3.2 * DT / (.6 + .4 * c.b[1]); c.x = (c.x + Math.cos(c.a) * s + W) % W; c.y = (c.y + Math.sin(c.a) * s + H) % H;
-      c.e -= DT * (1.1 * c.b[1] ** .75 + 1.5 * c.b[1] * (c.v * c.b[2]) ** 2 * .6 + .25 * c.b[2]); if (c.age > 2600) c.e -= .05 * DT * (c.age - 2600) / 100; if (c.age > 4500) c.e = 0;
+      c.e -= DT * (1.1 * c.b[1] ** .75 + 1.5 * c.b[1] * (c.v * c.b[2]) ** 2 * .6 * tire + .25 * c.b[2]); const age = c.age / life; if (age > 2600) c.e -= .05 * DT * (age - 2600) / 100; if (age > 4500) c.e = 0;
       if (p1 && c.e > 0) { const dx = wrap(p1.x - c.x, W), dy = wrap(p1.y - c.y, H), r = .45 + .35 * c.b[1]; if (dx * dx + dy * dy < r * r) { p1.x0 = 1; c.e += 20 * (1 - c.b[0]) ** .8; c.ate++; } }
-      if (q1 && c.e > 0 && !c.bite) { const dx = wrap(q1.x - c.x, W), dy = wrap(q1.y - c.y, H), r = .4 + .4 * (c.b[1] + q1.b[1]) / 2; if (dx * dx + dy * dy < r * r && q1.e > 0) { c.e += (25 * q1.b[1] + .5 * q1.e) * c.b[0]; q1.e = 0; q1.eaten = 1; c.ate++; c.bite = 6; this.ev.push([c.x, c.y, this.t]); } }
+      if (q1 && c.e > 0 && !c.bite) { const dx = wrap(q1.x - c.x, W), dy = wrap(q1.y - c.y, H), r = .4 + .4 * (c.b[1] + q1.b[1]) / 2; if (dx * dx + dy * dy < r * r && q1.e > 0) { c.e += (25 * q1.b[1] + .5 * q1.e) * c.b[0] * meat; q1.e = 0; q1.eaten = 1; c.ate++; c.bite = 6; this.ev.push([c.x, c.y, this.t]); } }
       const cap = 130 * c.b[1]; if (c.e > cap && C.length + born.length < SL.ECO.MAX && c.age > 60) { c.e *= .5; c.kids++; born.push([c, c.e * .9]); }
       if (c.e > cap * 1.4) c.e = cap * 1.4;
     }

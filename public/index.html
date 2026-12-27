@@ -33,7 +33,9 @@ button:disabled{opacity:.4;cursor:default}
 .muted{color:var(--dim)}
 .small{font-size:13px}
 .hide{display:none!important}
-canvas{display:block;touch-action:none}
+canvas{display:block;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#home canvas,#gnC{touch-action:manipulation}
+button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .scroll{overflow-x:auto;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -177,6 +179,8 @@ canvas{display:block;touch-action:none}
 <script src="tools.js"></script>
 <script src="recap.js"></script>
 <script src="move.js"></script>
+<script src="gen.js"></script>
+<script src="genui.js"></script>
 <script src="simui.js"></script>
 <script src="plan.js"></script>
 <script src="app.js"></script>

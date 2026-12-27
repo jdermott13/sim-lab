@@ -14,31 +14,38 @@ const SL = G.SL, DT = .2, W = 20, H = 26, PW = 10, PH = 13; // the map in cells,
 const GOALS = ['farm', 'barracks', 'home', 'expand', 'land1', 'land2', 'king1', 'king2', 'defend', 'walls', 'siege'], NG = 11, YEAR = 200, SEASON = ['Spring', 'Summer', 'Autumn', 'Winter'], CROWN = [6 * PW + 4, 6 * PW + 5];
 const K = SL.KING = { GOALS, YEAR, SEASON, CROWN, year: [1, 1.1, 1.6, .25], frost: .4, trade: .5, wall: 40, keep: 65, W, H, PW, PH, cost: { worker: 26, soldier: 33 }, maxW: 14, maxS: 18, hp: 30, dmg: 6.5, shp: 14.3, sdmg: 2.1, lead: 1.34, guard: 1.29, heal: 4.8, sp: 2.6, ssp: 2.4, castle: 9.9, arrows: 3.8, reach: 1.25, away: 109, inc: .49 };
 const CAST = { 2: [[10, 23], [10, 3]], 3: [[10, 23], [3.5, 5], [16.5, 5]], 4: [[3.5, 22], [16.5, 4], [3.5, 4], [16.5, 22]] }, MAPS = { plains: 'Open plains', gold: 'Gold in the middle', crown: 'Crown castle', forest: 'Deep forest' };
+/* the numbers with a game's own rules worked in */
+const ruled = r => !r ? K : Object.assign({}, K, { cost: { worker: r.worker ?? K.cost.worker, soldier: r.soldier ?? K.cost.soldier }, hp: K.hp * (r.king ?? 1), dmg: K.dmg * (r.king ?? 1), castle: K.castle * (r.castle ?? 1), keep: K.keep * (r.castle ?? 1), inc: K.inc * (r.harvest ?? 1), trade: K.trade * (r.trade ?? 1), frost: K.frost * (r.winter ?? 1), sp: K.sp * (r.speed ?? 1), ssp: K.ssp * (r.speed ?? 1) });
+/* a map someone drew: one letter per plot (. plain, g gold, f forest, w water, c crown castle) and where the castles stand, in plots */
+const LAND = SL.KLAND = { blank: () => ({ t: '.'.repeat(PW * PH), c: [[4, 11], [1, 2], [8, 2], [8, 11]] }), at: c => [clampN(c[0] * 2 + 1, 3, 17), clampN(c[1] * 2 + 1, 2.6, 23.4)] };
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 class Realm {
   constructor(o, who, seed) {
+    const K = this.K = ruled(o.rules), mine = o.map === 'mine' && o.land;
     this.o = o; this.n = o.kings; this.rand = SL.mulberry(seed); this.t = 0; this.T = Math.round(o.time / DT); this.done = false; this.ev = [];
-    const C = CAST[this.n], j = () => (this.rand() - .5) * .8, D = SL.SIMS.kingdom;
-    this.owner = new Int8Array(PW * PH).fill(-1); this.hold = new Float32Array(PW * PH); this.rich = new Uint8Array(PW * PH); this.wood = new Uint8Array(PW * PH);
+    const C = mine ? o.land.c.slice(0, this.n).map(LAND.at) : CAST[this.n], j = () => (this.rand() - .5) * .8, D = SL.SIMS.kingdom;
+    this.owner = new Int8Array(PW * PH).fill(-1); this.hold = new Float32Array(PW * PH); this.rich = new Uint8Array(PW * PH); this.wood = new Uint8Array(PW * PH); this.lake = null; this.CR = CROWN; if (mine) { const t = o.land.t; this.lake = new Uint8Array(PW * PH); this.CR = []; for (let i = 0; i < PW * PH; i++) { const q = t[i]; if (q === 'g') this.rich[i] = 1; else if (q === 'f') this.wood[i] = 1; else if (q === 'w') this.lake[i] = 1; else if (q === 'c') { this.rich[i] = 2; this.CR.push(i); } } if (this.CR.length) this.crown = -1; }
     if (o.map === 'gold') for (const i of [5 * PW + 4, 5 * PW + 5, 6 * PW + 4, 6 * PW + 5, 7 * PW + 4, 7 * PW + 5]) this.rich[i] = 1;
     if (o.map === 'crown') { for (const i of CROWN) this.rich[i] = 2; this.crown = -1; }
     if (o.map === 'forest') for (let i = 0; i < PW * PH; i++) { const x = i % PW * 2 + 1, y = Math.floor(i / PW) * 2 + 1; if (C.every(c => hyp(c[0] - x, c[1] - y) > 5) && (Math.sin(i * 2.7) > .35)) this.wood[i] = 1; }
-    this.k = C.map((c, i) => { const q = who[i] || { bot: 'farmer' }, up = c[1] > H / 2 ? -1 : 1; return { i, x: c[0] + j(), y: c[1] + up * 1.5 + j(), px: 0, py: 0, hx: c[0], hy: c[1], farm: [c[0] - 2.6, c[1] + up * .6], bar: [c[0] + 2.6, c[1] + up * .6], hp: K.hp, down: 0, safe: 0, away: 0, cap: 0, res: 0, gold: o.gold, work: 3, S: [], goal: 2, follow: true, land: 0, busy: 0, who: q, mem: q.w ? new Float64Array(D.HID) : null, out: new Float64Array(D.OUT), bot: q.bot ? D.bots[q.bot] : null, m: {}, st: { taken: 0, lost: 0, ransom: 0, paid: 0, fallen: 0, hired: 0, trained: 0, earned: 0, kills: 0, peace: 0, broke: 0, stormed: 0, heroes: 0, g: new Array(NG).fill(0) }, wall: 0, keep: K.keep, off: new Uint8Array(4), order: q.ai != null && o.orders && o.orders[q.ai] || 'win' }; });
+    this.k = C.map((c, i) => { const q = who[i] || { bot: 'farmer' }, up = c[1] > H / 2 ? -1 : 1; return { i, x: c[0] + j(), y: c[1] + up * 1.5 + j(), px: 0, py: 0, hx: c[0], hy: c[1], farm: [c[0] - 2.6, c[1] + up * .6], bar: [c[0] + 2.6, c[1] + up * .6], hp: K.hp, down: 0, safe: 0, away: 0, cap: 0, res: 0, gold: o.rules && o.rules.gold != null ? o.rules.gold : o.gold, work: 3, S: [], goal: 2, follow: true, land: 0, busy: 0, who: q, mem: q.w ? new Float64Array(D.HID) : null, out: new Float64Array(D.OUT), bot: q.bot ? D.bots[q.bot] : null, m: {}, st: { taken: 0, lost: 0, ransom: 0, paid: 0, fallen: 0, hired: 0, trained: 0, earned: 0, kills: 0, peace: 0, broke: 0, stormed: 0, heroes: 0, g: new Array(NG).fill(0) }, K, wall: 0, keep: K.keep, off: new Uint8Array(4), order: q.ai != null && o.orders && o.orders[q.ai] || 'win' }; });
     this.pact = new Int32Array(16).fill(-1); this.grudge = new Int32Array(16).fill(-999); this.start = null; // pact[a * 4 + b]: when it began, -1 for none
     for (const k of this.k) { for (let i = 0; i < PW * PH; i++) { const x = i % PW * 2 + 1, y = Math.floor(i / PW) * 2 + 1; if (hyp(x - k.hx, y - k.hy) < 3.3) { this.owner[i] = k.i; this.hold[i] = 1; } } for (let s = 0; s < 2; s++) this.recruit(k); k.px = k.x; k.py = k.y; }
+    if (this.lake) for (let i = 0; i < PW * PH; i++) if (this.lake[i]) this.owner[i] = -1;
     this.count(); this.start = this.owner.slice();
   }
   allied(a, b) { return this.pact[a.i * 4 + b.i] >= 0; }
   season() { return this.o.seasons ? Math.floor(this.t % YEAR / 50) : -1; }
   join(a, b) { this.pact[a.i * 4 + b.i] = this.pact[b.i * 4 + a.i] = this.t; this.ev.push([this.t, 'pact', a.i, b.i]); }
   part(a, b, how) { this.pact[a.i * 4 + b.i] = this.pact[b.i * 4 + a.i] = -1; this.grudge[a.i * 4 + b.i] = this.grudge[b.i * 4 + a.i] = this.t; if (how === 'betray') a.st.broke++; this.ev.push([this.t, how, a.i, b.i]); }
-  recruit(k) { const a = this.rand() * 6.28; k.S.push({ x: k.bar[0] + Math.cos(a) * .6, y: k.bar[1] + Math.sin(a) * .6, px: k.bar[0], py: k.bar[1], hp: K.shp, a: this.rand() * 6.28, r: .7 + this.rand() * 1.5 }); }
-  count() { for (const k of this.k) k.land = 0; for (let i = 0; i < PW * PH; i++) { const o = this.owner[i]; if (o >= 0) this.k[o].land++; } if (this.crown !== undefined) { const a = this.owner[CROWN[0]], b = this.owner[CROWN[1]], h = a >= 0 && a === b ? a : -1; if (h !== this.crown) { this.crown = h; if (h >= 0 && this.t) this.ev.push([this.t, 'crown', h]); } if (h >= 0) this.k[h].land += 6; } }
+  recruit(k) { const K = this.K; const a = this.rand() * 6.28; k.S.push({ x: k.bar[0] + Math.cos(a) * .6, y: k.bar[1] + Math.sin(a) * .6, px: k.bar[0], py: k.bar[1], hp: K.shp, a: this.rand() * 6.28, r: .7 + this.rand() * 1.5 }); }
+  count() { for (const k of this.k) k.land = 0; for (let i = 0; i < PW * PH; i++) { const o = this.owner[i]; if (o >= 0) this.k[o].land++; } if (this.crown !== undefined) { const a = this.owner[this.CR[0]], h = a >= 0 && this.CR.every(i => this.owner[i] === a) ? a : -1; if (h !== this.crown) { this.crown = h; if (h >= 0 && this.t) this.ev.push([this.t, 'crown', h]); } if (h >= 0) this.k[h].land += 6; } }
   /* the rivals, strongest (most land) first: that's how a king thinks of them */
   rivals(k) { return this.k.filter(q => q !== k && !q.dead).sort((a, b) => b.land - a.land || a.i - b.i); }
   up(q) { return q.down <= 0 && q.away <= 0 && !q.dead; }
   near(k, x, y, r) { let n = 0; for (const s of k.S) if ((s.x - x) ** 2 + (s.y - y) ** 2 < r * r) n++; return n; }
   sense(k, X) {
-    let p = 0; const R = this.rivals(k), home = hyp(k.x - k.hx, k.y - k.hy);
+    const K = this.K; let p = 0; const R = this.rivals(k), home = hyp(k.x - k.hx, k.y - k.hy);
     X[p++] = Math.min(2, k.gold / 60); X[p++] = k.work / K.maxW; X[p++] = k.S.length / 10; X[p++] = k.land / 40; X[p++] = k.hp / K.hp; X[p++] = this.t / this.T; X[p++] = home / 12; X[p++] = this.near(k, k.x, k.y, 3.5) / 8; X[p++] = k.safe > 0 ? 1 : 0;
     let thr = 0, close = 0; for (const q of R) { if (this.allied(k, q)) continue; thr += this.near(q, k.hx, k.hy, 6) + (this.up(q) && hyp(q.x - k.hx, q.y - k.hy) < 6 ? 3 : 0); close += this.near(q, k.x, k.y, 4) + (this.up(q) && hyp(q.x - k.x, q.y - k.y) < 4 ? 3 : 0); }
     X[p++] = thr / 8; X[p++] = close / 8;
@@ -69,13 +76,13 @@ class Realm {
     if (k.plot && k.plotG === k.goal && this.t - k.plotT < 5) return k.plot; k.plotG = k.goal; k.plotT = this.t; // looks again once a second
     // the nearest plot worth taking: anyone's or nobody's to expand, a rival's to attack
     const own = g === 'expand' ? -2 : (R[g === 'land1' ? 0 : 1] || R[0]).i; let bx = k.hx, by = k.hy, bd = 1e9;
-    for (let i = 0; i < PW * PH; i++) { const w = this.owner[i]; if (w === k.i || (own === -2 ? w !== -1 : w !== own)) continue; const x = i % PW * 2 + 1, y = Math.floor(i / PW) * 2 + 1, q = w >= 0 ? this.k[w] : null; if (q && (x - q.hx) ** 2 + (y - q.hy) ** 2 < 4.84) continue; const ax = x - k.x, ay = y - k.y, cx = x - k.hx, cy = y - k.hy, d = Math.sqrt(ax * ax + ay * ay) + .35 * Math.sqrt(cx * cx + cy * cy) - (this.rich[i] ? 3 * this.rich[i] : 0); if (d < bd) { bd = d; bx = x; by = y; } }
+    for (let i = 0; i < PW * PH; i++) { const w = this.owner[i]; if (w === k.i || (this.lake && this.lake[i]) || (own === -2 ? w !== -1 : w !== own)) continue; const x = i % PW * 2 + 1, y = Math.floor(i / PW) * 2 + 1, q = w >= 0 ? this.k[w] : null; if (q && (x - q.hx) ** 2 + (y - q.hy) ** 2 < 4.84) continue; const ax = x - k.x, ay = y - k.y, cx = x - k.hx, cy = y - k.hy, d = Math.sqrt(ax * ax + ay * ay) + .35 * Math.sqrt(cx * cx + cy * cy) - (this.rich[i] ? 3 * this.rich[i] : 0); if (d < bd) { bd = d; bx = x; by = y; } }
     if (bd > 1e8 && own === -2) { const F = R.filter(q => !this.allied(k, q)), q = F[F.length - 1]; if (q) for (let i = 0; i < PW * PH; i++) if (this.owner[i] === q.i) { const x = i % PW * 2 + 1, y = Math.floor(i / PW) * 2 + 1, d = hyp(x - k.x, y - k.y); if (d < bd && hyp(x - q.hx, y - q.hy) > 2.2) { bd = d; bx = x; by = y; } } }
     return (k.plot = [bx, by]);
   }
-  move(u, tx, ty, v) { const dx = tx - u.x, dy = ty - u.y, L = Math.sqrt(dx * dx + dy * dy); if (L < .05) return; if (this.wood[Math.min(PH - 1, Math.max(0, Math.floor(u.y / 2))) * PW + Math.min(PW - 1, Math.max(0, Math.floor(u.x / 2)))]) v *= .55; if (this.cold) v *= .85; const k = Math.min(1, v * DT / L); u.x = Math.min(W - .3, Math.max(.3, u.x + dx * k)); u.y = Math.min(H - .3, Math.max(.3, u.y + dy * k)); }
+  move(u, tx, ty, v) { const dx = tx - u.x, dy = ty - u.y, L = Math.sqrt(dx * dx + dy * dy); if (L < .05) return; if (this.wood[Math.min(PH - 1, Math.max(0, Math.floor(u.y / 2))) * PW + Math.min(PW - 1, Math.max(0, Math.floor(u.x / 2)))]) v *= .55; if (this.lake && this.lake[Math.min(PH - 1, Math.max(0, Math.floor(u.y / 2))) * PW + Math.min(PW - 1, Math.max(0, Math.floor(u.x / 2)))]) v *= .22; if (this.cold) v *= .85; const k = Math.min(1, v * DT / L); u.x = Math.min(W - .3, Math.max(.3, u.x + dx * k)); u.y = Math.min(H - .3, Math.max(.3, u.y + dy * k)); }
   step() {
-    if (this.done) return; const ks = this.k; this.t++; const season = this.season(); this.cold = season === 3; if (season >= 0 && this.t % 50 === 0) this.ev.push([this.t, 'season', season]);
+    if (this.done) return; const K = this.K, ks = this.k; this.t++; const season = this.season(); this.cold = season === 3; if (season >= 0 && this.t % 50 === 0) this.ev.push([this.t, 'season', season]);
     if (this.t % 5 === 1) { for (const k of ks) if (this.up(k)) this.think(k);
       if (this.o.pacts) for (let a = 0; a < this.n; a++) for (let b = a + 1; b < this.n; b++) { const p = ks[a], q = ks[b], at = this.pact[a * 4 + b]; if (p.dead || q.dead) continue; if (at < 0) { if (p.off[b] && q.off[a] && this.t - this.grudge[a * 4 + b] > 75) this.join(p, q); } else if (this.t - at > 50 && !(p.off[b] && q.off[a])) this.part(p.off[b] ? q : p, p.off[b] ? p : q, 'end'); } }
     for (const k of ks) {
@@ -117,7 +124,7 @@ class Realm {
     // land: soldiers take the plot they stand on; two or more kingdoms on it means nobody does
     if (this.t % 5 === 0) {
       const on = new Map(); for (const k of ks) for (const s of k.S) { const i = Math.min(PH - 1, Math.floor(s.y / 2)) * PW + Math.min(PW - 1, Math.floor(s.x / 2)), o = on.get(i); on.set(i, o === undefined || o === k.i ? k.i : -9); }
-      for (const [i, o] of on) { if (o < 0) continue; if (this.owner[i] === o) { this.hold[i] = Math.min(1, this.hold[i] + .34); continue; } if (this.owner[i] >= 0) { const q = this.k[this.owner[i]]; if (this.o.pacts && this.allied(q, this.k[o])) continue; if (hyp(i % PW * 2 + 1 - q.hx, Math.floor(i / PW) * 2 + 1 - q.hy) < 2.2) continue; } this.hold[i] -= .5; if (this.hold[i] <= 0) { this.owner[i] = o; this.hold[i] = .4; } }
+      for (const [i, o] of on) { if (o < 0 || (this.lake && this.lake[i])) continue; if (this.owner[i] === o) { this.hold[i] = Math.min(1, this.hold[i] + .34); continue; } if (this.owner[i] >= 0) { const q = this.k[this.owner[i]]; if (this.o.pacts && this.allied(q, this.k[o])) continue; if (hyp(i % PW * 2 + 1 - q.hx, Math.floor(i / PW) * 2 + 1 - q.hy) < 2.2) continue; } this.hold[i] -= .5; if (this.hold[i] <= 0) { this.owner[i] = o; this.hold[i] = .4; } }
       this.count();
     }
     if (this.t >= this.T || (this.o.last && ks.filter(k => !k.dead).length < 2)) this.done = true;
@@ -136,9 +143,10 @@ class Realm {
   }
 }
 const X0 = new Float64Array(43);
-const weak = k => k.hp < K.hp * .35, threat = (k, R) => { let n = 0; for (const q of R.k) if (q !== k) n += R.near(q, k.hx, k.hy, 6) + (R.up(q) && hyp(q.x - k.hx, q.y - k.hy) < 6 ? 3 : 0); return n; };
+const weak = k => k.hp < (k.K || K).hp * .35, threat = (k, R) => { let n = 0; for (const q of R.k) if (q !== k) n += R.near(q, k.hx, k.hy, 6) + (R.up(q) && hyp(q.x - k.hx, q.y - k.hy) < 6 ? 3 : 0); return n; };
 SL.SIMS.kingdom = {
   id: 'kingdom', name: 'Kingdoms', IN: 43, HID: 14, OUT: 14, P: 24, K: 3, R: 48, make: (o, who, seed) => new Realm(o, who, seed), seats: o => o.kings, opts: { kings: 3, time: 120, map: 'plains', gold: 50, pacts: true, seasons: true, walls: true, heroes: true, last: false, orders: ['win', 'win', 'win'] }, plain: { pacts: false, seasons: false, walls: false, heroes: false }, MAPS,
+  RULES: [['king', 'How strong a king is', .5, 2, .1, 1, '×'], ['castle', 'Castle strength', .5, 2, .1, 1, '×'], ['soldier', 'Price of a soldier', 10, 80, 1, 33, ' gold'], ['worker', 'Price of a worker', 10, 80, 1, 26, ' gold'], ['harvest', 'Harvest', .5, 2, .1, 1, '×'], ['trade', 'What peace pays', 0, 4, .25, 1, '×'], ['winter', 'How hard winter bites', 0, 4, .25, 1, '×'], ['speed', 'How fast everyone moves', .6, 1.6, .1, 1, '×'], ['gold', 'Gold at the start', 0, 300, 10, 50, '']],
   ORDERS: { win: 'Win', rich: 'Get rich', war: 'Make war', safe: 'Play it safe', kind: 'Keep the peace' },
   /* brains from before pacts, seasons and walls: same connections, nothing attached to the new senses, and the new goals out of reach until training finds them */
   upgrade(w) {

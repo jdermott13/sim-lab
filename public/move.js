@@ -20,12 +20,14 @@ SL.labMove = function (A) {
   }
   const settle = async () => { if (S.trainer) A.commitCareer(true); await A.flushConsol(); await A.settle(); };
   const fname = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `sim-lab ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}.simlab`; };
+  let ready = null;
   async function saveFile() {
+    if (ready) { const f = ready; ready = null; await navigator.share({ files: [f], title: 'Sim Lab' }); return; }
     await settle(); const docs = await gather(), blob = await window.LabFile.pack(docs), name = fname();
     if (!ALONE) { const dl = await window.claude.use('downloads'); if (!dl) throw new Error('This view of the app can’t save files. Try it in a browser.'); await dl.save({ filename: name.replace('.simlab', '.json'), data: JSON.stringify({ app: 'simlab', v: 1, t: Date.now(), docs }) }); return; }
     const f = new File([blob], name, { type: 'application/octet-stream' });
     // an installed iPhone app can't download, but it can share a file to Files
-    if (navigator.canShare && /iP(hone|ad)|Android/.test(navigator.userAgent) && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Sim Lab' }); return; } catch (e) { if (e.name === 'AbortError') throw new Error('Not saved.'); } }
+    if (navigator.canShare && /iP(hone|ad)|Android/.test(navigator.userAgent) && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Sim Lab' }); return; } catch (e) { if (e.name === 'AbortError') throw new Error('Not saved.'); if (e.name === 'NotAllowedError') { ready = f; throw new Error('Packed. Tap “Save a lab file” once more to choose where it goes.'); } } } // iPhones only open the share panel right after a tap
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
   const reload = () => setTimeout(() => location.reload(), 300);
