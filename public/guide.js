@@ -24,6 +24,7 @@ The gear button changes the rules. New rules mean a new game: the chart starts a
 When the app gets new rules, simulations you’ve already trained keep the old ones. Switch the new ones on with the gear button.`],
 ['Kingdoms', `Workers earn gold, soldiers take land, and the king goes where he’s needed. He fights like three soldiers and heals at home. If he’s caught, half his gold goes to the captor.
 Spearmen stop riders, riders run down archers, and archers outshoot spearmen. Forest you own gives wood, which archers and walls need. Whoever holds a watchtower has archers shooting from it.
+Water can’t be crossed: use a bridge, or wait for low tide. A knocked-out king has X eyes, and the ring around him shows how long until he goes home. If a rival reaches him first, he’s captured.
 Two kings who both offer peace trade with each other until one attacks. Everyone sees who broke their word.
 Orders change what a king is trained for. “Get rich” makes a farmer who betrays; “Keep the peace” makes a good neighbour. Give an order, train at least a hundred generations, then watch.`],
 ['Racing, Merchants, Soccer, Herd', `Racing: barriers keep karts on the road. Boost pads push, oil spins you out, and item boxes give a turbo, an oil slick, a rocket or a shield. Whoever is behind gets better items. Take a ramp fast enough and you fly over a gap; too slow and you fall in. Where the road splits, each kart picks its own way. If you turn on tire wear in the rules, worn tires slide more until you make a pit stop. Season runs several tracks in a row for points.
