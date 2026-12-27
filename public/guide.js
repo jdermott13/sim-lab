@@ -24,10 +24,23 @@ The gear button changes the rules. New rules mean a new game: the chart starts a
 ['Kingdoms', `Workers earn gold, soldiers take land, and the king goes where he’s needed. He fights like three soldiers and heals at home. If he’s caught, half his gold goes to the captor.
 Two kings who both offer peace trade with each other until one attacks. Everyone sees who broke their word.
 Orders change what a king is trained for. “Get rich” makes a farmer who betrays; “Keep the peace” makes a good neighbour. Give an order, train at least a hundred generations, then watch.`],
-['Racing, Soccer, Market, Herd', `Racing: draw your own track. Tight corners take longest to learn. Cutting across the grass doesn’t count.
-Soccer: each AI runs both players of a team. Expect a hundred generations or more before one learns to carry the ball and score.
-Market: each shop makes one thing well. High prices scare buyers off, low ones leave money on the table.
-Herd: a crowd confuses the wolf but eats the grass bare.`],
+['Racing, Merchants, Soccer, Herd', `Racing: barriers keep karts on the road. Boost pads push, oil spins you out, and item boxes give a turbo, an oil slick, a rocket or a shield. Whoever is behind gets better items.
+
+Merchants: buy where it’s made, sell where it isn’t. Buying pushes a price up, selling pushes it down, and nobody knows a town’s prices until they’ve been there. A green bubble means a town is running short and pays extra. Bandits can take half your load and a quarter of your gold; a guard stops them.
+
+Soccer: each AI runs both players of its team.
+
+Herd: a crowd confuses the wolf, but there’s less grass for each. Wolves won’t go into water and can’t see into bushes.`],
+['Building maps for the simulations', `Tap “+ New level” and pick what to build, or “Edit map” on a simulation’s card. It works like the puzzle editor: pick a piece, then tap or drag. Tap a piece with its own tool to take it away.
+
+Racing: drag from tile to tile to lay a road and join it into a loop. Two roads can cross if both go straight over. Drag the barrier tool over tiles to put barriers up or take them down.
+
+Random makes a whole map for you. Mirror draws both sides at once, which keeps games fair.
+
+Play puts the simulation on your map, and you can train on it from there. What they learned elsewhere comes along. The chart starts again, because it’s a different game.`],
+['Playing yourself', `Every simulation has a Play button. In Racing, Soccer, Sumo and Herd, hold a finger where you want to go. In Herd you can also be the wolf. In Signals, speak or listen. In Merchants and Trust the game waits while you decide. In Wild, tap any creature to become it.
+
+Nothing you do while playing changes what they’ve learned.`],
 ['Wild, Signals, Sumo, Trust', `Wild has no goal. The family tree shows new kinds appearing and dying out. Less food and more difference between young ones make things change faster.
 Signals: watch the table of words. When all three use the same sound for a spot, they have a shared word.
 Sumo: a shrinking ring; a bad dash sends you out.

@@ -22,7 +22,9 @@ A brain is a flat list of numbers whose meaning depends on the order of senses a
 | `puzzles.js` | Built-in levels, drawn as text maps |
 | `gen.js`, `genui.js` | Level generator and its sheet |
 | `sims.js` | The simulation framework: brains, `SL.SimTrainer`, exams, ratings |
-| `kingdom.js`, `wild.js`, `more.js`, `eco.js` | The simulations (`eco.js` is Wild) |
+| `lay.js` | Maps for the simulations: what's on each square, walls, feelers for the brains, growing older brains (`SL.simUp`) |
+| `kingdom.js`, `race.js`, `trade.js`, `more.js`, `wild.js`, `eco.js` | The simulations: Kingdoms, Racing, Merchants, Soccer and Herd, Sumo with Signals and Trust, Wild |
+| `simedit.js` | The level editor for simulations: one entry in `SPEC` per simulation |
 | `simart.js` | How every simulation is drawn: the crew, the blueprint floor, coins, boxes, zones, enemies (`SL.ART`), and one drawing per simulation (`SL.SIMART`) |
 | `simui.js` | Controls and settings for all simulations |
 | `arena.js`, `arenaui.js` | Campaign, cups, saved crews, trophies |
@@ -41,6 +43,10 @@ New files must be listed in `index.html`, in `sw.js` (offline), and in `worker.j
 
 **A slider.** Add a line to a simulation's `RULES`: `[key, label, min, max, step, normal value, unit]`, then read `o.rules.key` in its constructor, falling back to the normal value. The settings sheet draws it by itself.
 
+**A map piece.** Pick a letter, draw it in `PIECE` in `simart.js`, add a tool in `simedit.js`, and give it a meaning in the simulation's `step()`.
+
+**More senses for a simulation.** Raise `IN`, add them at the end of `sense`, and give it an `upgrade` with `SL.simUp`, so saved brains keep working.
+
 **A scripted player.** Add a function to `bots` and a name to `botNames`. It gets the same senses as a brain and returns the same actions. Ratings are measured against scripted players, so adding one shifts them a little.
 
 **A new simulation.** Copy Sumo in `wild.js`; it's the shortest complete one. It needs:
@@ -48,6 +54,7 @@ New files must be listed in `index.html`, in `sw.js` (offline), and in `worker.j
 - a class with `step()`, `done` and `result()`, where `result()` returns `{ win, score, stats }` with one entry per player. `win` is what the rating shows; `score` is what they're bred for, so give partial credit there.
 - an entry in `SL.SIMS` with `IN`, `HID`, `OUT` (brain size), `seats`, `opts`, `make`, `bots`.
 - in `simui.js`: an entry in `INFO`, `NAMES` and `ORDER`.
+- in `simedit.js`: an entry in `SPEC` if it should have a map editor. The game reads the map with `SL.ground(id, opts, size, x, y)`; ready-made maps go in the simulation's `LAYS`.
 - in `simart.js`: a drawing in `SL.SIMART`. Use `SL.ART.guy` for every player and `SL.ART.floor` for the ground, so Bolt, Sage and Jinx and the blueprint look stay the same everywhere.
 
 Check it with scripted players first. If one simple plan beats everything, there is nothing to learn. If random brains already score well, there isn't either.

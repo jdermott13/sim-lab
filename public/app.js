@@ -255,9 +255,9 @@ function setView(v, pid) {
   if (S.view === 'train' && v !== 'train') { S.play = null; const t = S.trainer, on = t && !t.finished && !t.waiting && !S.tv.paused; commitCareer(!on); } // a running session keeps training while you're elsewhere in the app
   S.view = v; if (pid !== undefined) S.pid = pid;
   if (S.view !== 'sim') sims.leave();
-  for (const id of ['home', 'build', 'train', 'sim', 'arena']) $('#' + id).classList.toggle('hide', id !== v);
+  for (const id of ['home', 'build', 'train', 'sim', 'simb', 'arena']) $('#' + id).classList.toggle('hide', id !== v);
   window.scrollTo(0, 0);
-  if (v === 'home') renderHome(); else if (v === 'build') renderBuild(); else if (v === 'sim') sims.render(); else if (v === 'arena') arena.render(); else renderTrain();
+  if (v === 'home') renderHome(); else if (v === 'build') renderBuild(); else if (v === 'sim') sims.render(); else if (v === 'simb') simed.render(); else if (v === 'arena') arena.render(); else renderTrain();
 }
 const curPz = () => S.puzzles.find(p => p.id === S.pid);
 
@@ -282,7 +282,7 @@ function renderTop() {
   if (S.view === 'home') {
     tb.innerHTML = `<h1>Sim Lab</h1><span class="sp"></span><button class="ghost" id="tutB">Guide</button>`;
     $('#tutB').onclick = () => SL.openGuide({ $, sheet, esc, tutorial: () => openTutorial(0) });
-  } else if (S.view === 'sim') sims.top(tb); else if (S.view === 'arena') arena.top(tb);
+  } else if (S.view === 'sim') sims.top(tb); else if (S.view === 'simb') simed.top(tb); else if (S.view === 'arena') arena.top(tb);
   else if (S.view === 'build') {
     const p = curPz();
     tb.innerHTML = `<button class="icon ghost" id="back" aria-label="Back to lab">←</button>
@@ -344,9 +344,10 @@ function renderHome() {
   <div class="row" style="margin-top:10px"><button id="scoreB">Crew scorecard</button><button id="bakB">Backups</button><button id="movB">Save &amp; move</button><button id="planB">Training plan</button></div>
   <div class="sec"><h3>Simulations</h3><span class="muted small">their own worlds and brains</span></div>
   <div id="simCards"></div>
+  <div id="mapCards"></div>
   <div class="sec"><h3>Arena</h3></div>
   <div class="pz" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><div><h4>Campaigns, cups and trophies</h4><p id="arL" style="margin:2px 0 0"></p></div><button class="pri" id="arB">Open</button></div>
-  <div class="sec"><h3>Puzzles</h3><span class="sp"></span>${S.puzzles.length > 1 ? '<button id="ordB">Reorder</button>' : ''}<button id="genB">Generate</button><button class="pri" id="newPz">+ New puzzle</button></div>
+  <div class="sec"><h3>Puzzles</h3><span class="sp"></span>${S.puzzles.length > 1 ? '<button id="ordB">Reorder</button>' : ''}<button id="genB">Generate</button><button class="pri" id="newPz">+ New level</button></div>
   <div class="pzl">${S.puzzles.map(p => `<article class="pz"><canvas data-th="${esc(p.id)}"></canvas><div>
       <h4>${esc(p.name)}</h4><p>${esc(p.blurb || SL.GOALS[p.goal])}</p>
       <div><span class="tag">${esc(p.goal === 'survive' ? ((p.surviveNeed || (p.mode === 'shared' ? 'all' : 'self')) === 'all' ? 'Survive as a team' : 'Survive alone') + ' · ' + p.time + 's' : SL.GOALS[p.goal])}</span><span class="tag">${esc(SL.MODES[SL.effectiveMode(p)])}</span>${varyOn(p) && !SL.varyWhy(p) ? '<span class="tag">5 variations</span>' : ''}<span data-st="${esc(p.id)}">${pzStatus(p)}</span>${banTags(p)}</div>
@@ -359,14 +360,14 @@ function renderHome() {
   h.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { S.undo = []; S.showIssues = false; setView('build', b.dataset.edit); });
   h.querySelectorAll('[data-clone]').forEach(b => b.onclick = () => { const p = S.puzzles.find(q => q.id === b.dataset.clone); if (!p) return; const q = clonePz(p); setView('home'); toast(`<b>Cloned as “${esc(q.name)}”</b><div class="small">Same layout and settings, no records or memories yet.</div>`); });
   if (S.ready) setTimeout(() => { if (S.view === 'home') rateMissing(); }, 1500);
-  sims.cards($('#simCards')); $('#scoreB').onclick = () => tools.openScore(); $('#bakB').onclick = () => tools.openBackups(); $('#movB').onclick = () => move.open(); $('#planB').onclick = () => plan.open(); plan.chip(); tools.updChip();
+  sims.cards($('#simCards')); simed.cards($('#mapCards')); $('#scoreB').onclick = () => tools.openScore(); $('#bakB').onclick = () => tools.openBackups(); $('#movB').onclick = () => move.open(); $('#planB').onclick = () => plan.open(); plan.chip(); tools.updChip();
   if ($('#ordB')) $('#ordB').onclick = openOrder;
   $('#arL').textContent = arena.line(); $('#arB').onclick = () => setView('arena'); if (S.ready) setTimeout(() => { if (S.view === 'home') arena.check(); }, 2500);
   $('#genB').onclick = () => gen.open();
-  $('#newPz').onclick = () => {
+  $('#newPz').onclick = () => simed.choose(() => {
     const p = SL.blankPuzzle(12, 16); p.name = 'My puzzle ' + (1 + Math.max(0, ...S.puzzles.map(q => +((/^My puzzle (\d+)$/.exec(q.name) || [])[1] || 0))));
     S.puzzles.push(p); persist('pz', p); saveOrder(); S.undo = []; S.showIssues = false; setView('build', p.id);
-  };
+  });
   heroWorld(); sizeHero();
   if (!S.ready) { if (!$('#veil')) { const v = document.createElement('div'); v.id = 'veil'; v.className = 'sheet-bg'; v.style.alignItems = 'center'; v.innerHTML = '<div class="disp" style="font-size:20px">Loading your lab…</div>'; document.body.appendChild(v); } }
   else if (!S.meta.tut && !$('#overlay').innerHTML) openTutorial(0);
@@ -1826,8 +1827,9 @@ const recap = SL.labRecap({ $, S, esc, pct, sheet, persist, encSpec, decSpec, cu
 const tools = SL.labTools({ $, S, esc, pct, sheet, toast, persist, encSpec, decSpec, memOf, litePz, jobTh, playSpec, setView, openTrain, commitCareer, dropTrainer, curPz, names, DPR, fitCanvas, inView, pzSig, unpack, isTeam, recordOf, serialCrew, deCrew, pzDocs, flushConsol: () => flushConsol(), refreshHome: () => { heroBrains = null; if (S.view === 'home') renderHome(); }, bak: id => db && uid0 && dbLive ? db.collection('data/users/' + uid0 + '/backup/' + id) : null, hist: pid => db && uid0 ? db.collection('data/users/' + uid0 + '/hist/' + pid) : null, dbQueue, setPaused: v => setPaused(v), updStart: () => updStart() });
 
 const sub = k => id => db && uid0 && dbLive ? db.collection('data/users/' + uid0 + '/' + k + '/' + id) : null;
-const sims = SL.labSims({ persist, won: id => arena.won(id), $, S, esc, pct, sheet, toast, fitCanvas, DPR, setView, dbQueue, renderTop, simTh: on => { if (!S.sth) { S.sth = new SL.Thread(m => sims.got(m)); setPower(); } return S.sth; } });
+const sims = SL.labSims({ editor: () => simed, persist, won: id => arena.won(id), $, S, esc, pct, sheet, toast, fitCanvas, DPR, setView, dbQueue, renderTop, simTh: on => { if (!S.sth) { S.sth = new SL.Thread(m => sims.got(m)); setPower(); } return S.sth; } });
 const sendFile = async (blob, name) => { try { if (!window.SIMLAB_ALONE) { const dl = await window.claude.use('downloads'); if (!dl) throw 0; await dl.save({ filename: name, data: await blob.text() }); return; } const f = new File([blob], name, { type: 'application/json' }); if (navigator.canShare && /iP(hone|ad)|Android/.test(navigator.userAgent) && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }).catch(() => { }); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { toast('This view can’t save files.'); } };
+const simed = SL.labSimEdit({ $, S, esc, sheet, toast, persist, setView, renderTop, DPR, sims });
 const arena = SL.labArena({ $, S, esc, sheet, toast, persist, sims, setView, renderTop, DPR, dbQueue, rateNowOf, sendFile });
 const gen = SL.labGen({ $, S, esc, sheet, toast, persist, saveOrder, setView, DPR });
 const plan = SL.labPlan({ $, S, esc, sheet, toast, persist, rateNowOf, plural, openTrain, refresh: () => { if (S.view === 'train') { const b = $('#pp'); if (b) b.textContent = S.tv.paused ? '▶' : '⏸'; updStart(); updEnd(); updStatus(); } } });
@@ -1926,7 +1928,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-window.addEventListener('resize', () => { if (S.view === 'build') layoutEditor(); else if (S.view === 'train') { layoutTrain(); updTab(); } else if (S.view === 'sim') sims.layout(); else if (S.view === 'arena') arena.resize(); else sizeHero(); });
+window.addEventListener('resize', () => { if (S.view === 'build') layoutEditor(); else if (S.view === 'train') { layoutTrain(); updTab(); } else if (S.view === 'sim') sims.layout(); else if (S.view === 'simb') simed.layout(); else if (S.view === 'arena') arena.resize(); else sizeHero(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { commitCareer(false); saveLocal(true); } });
 
 function start(data) {

@@ -5,14 +5,20 @@
 const SL = G.SL, W = 48, H = 60, IN = 14, HID = 7, OUT = 2, NB = IN * HID + HID * HID + HID + HID * OUT + OUT, DT = .2, CELL = 6, GW = W / CELL, GH = H / CELL, D = { IN, HID, OUT };
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, wrap = (d, L) => d > L / 2 ? d - L : d < -L / 2 ? d + L : d;
 const X = new Float64Array(IN), O = new Float64Array(OUT);
-SL.ECO = { W, H, NB, MAX: 280 };
+SL.ECO = { W, H, NB, MAX: 280, LAYS: {
+  islands: SL.mkLay('Lakes', 16, 20, ['................', '..www.......RR..', '..wwww......RR..', '...www..........', '................', '........www.....', '.RR....wwwww....', '.RR....wwwww....', '........www.....', '................', '..............ww', 'w............www', 'ww....RRR.....ww', '......RRR.......', '................', '...www..........', '..wwwww.....www.', '...www.....wwww.', '............ww..', '................']),
+  canyon: SL.mkLay('Canyon', 16, 20, ['####........####', '###..........###', '##.....RR.....##', '#......RR......#', '#..............#', '##............##', '####...##...####', '####...##...####', '##............##', '#...RR....RR...#', '#...RR....RR...#', '##............##', '####...##...####', '####...##...####', '##............##', '#......RR......#', '#......RR......#', '##............##', '###..........###', '####........####']),
+  desert: SL.mkLay('Desert oases', 16, 20, ['dddddddddddddddd', 'ddRRRddddddddddd', 'ddRwRdddddddRRdd', 'ddRRRddddddRwRdd', 'dddddddddddRRRdd', 'dddddddddddddddd', 'dddddddddddddddd', 'dddddddRRRdddddd', 'ddddddRRwRRddddd', 'ddddddRwwwRddddd', 'ddddddRRwRRddddd', 'dddddddRRRdddddd', 'dddddddddddddddd', 'dddddddddddddddd', 'ddRRdddddddddddd', 'dRwwRdddddddRRdd', 'dRRRRddddddRwRRd', 'ddddddddddddRRdd', 'dddddddddddddddd', 'dddddddddddddddd'])
+} };
 SL.Eco = class {
   constructor(o) {
     o = o || {}; this.opts = Object.assign({ food: 1.6, mut: 1, seasons: false }, o.opts); this.rand = SL.mulberry(o.seed || (Date.now() & 0x7fffffff)); this.t = o.t || 0; this.C = []; this.P = []; this.id = 1; this.hist = (o.hist || []).slice(); this.born = [0, 0, 0]; this.gone = (o.gone || [0, 0, 0]).slice(); this.bank = [[], [], []]; this.ev = []; this.sp = o.sp ? JSON.parse(JSON.stringify(o.sp)) : []; this.nsp = 1 + this.sp.reduce((a, q) => Math.max(a, q.id), 0); this.dry = 0; this.log = (o.log || []).slice();
-    if (o.seeds) for (const q of o.seeds) this.add(q.f, Float32Array.from(q.w), q.b.slice(), q.g).s = q.s && this.sp.some(x => x.id === q.s) ? q.s : 0;
+    this.land(); if (o.seeds) for (const q of o.seeds) this.add(q.f, Float32Array.from(q.w), q.b.slice(), q.g).s = q.s && this.sp.some(x => x.id === q.s) ? q.s : 0;
     for (let f = 0; f < 3; f++) if (!this.C.some(c => c.f === f)) this.found(f, 26);
-    while (this.P.length < 170) this.sprout();
+    for (let i = 0; i < 6000 && this.P.length < 170; i++) this.sprout();
   }
+  /* the map can change while they live on it */
+  land() { const m = SL.layOf('wild', this.opts); if (m === this.lay0) return; this.lay0 = m; this.g2 = m ? new SL.Ground(m, 3, 0, 0) : null; if (this.g2) { this.nest = [1, 2, 3].map(k => this.g2.find(String(k))); this.P = this.P.filter(p => !'#wd'.includes(this.g2.at(p.x, p.y))); for (const c of this.C) if (this.g2.at(c.x, c.y) === '#') { [c.x, c.y] = this.g2.free(c.x, c.y, '#w'); c.px = c.x; c.py = c.y; } } }
   /* kinds: a young one whose body has drifted far enough from what its kind started as begins a new kind */
   kind(c, from) {
     const p = this.sp.find(q => q.id === from); if (p && Math.hypot((c.b[0] - p.b[0]) * 1.4, c.b[1] - p.b[1], c.b[2] - p.b[2]) < .42) { c.s = p.id; return; }
@@ -34,16 +40,19 @@ SL.Eco = class {
   g() { let u = 0; while (!u) u = this.rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * this.rand()); }
   found(f, n) { for (let i = 0; i < n; i++) { const B = this.bank[f]; if (B.length && this.rand() < .8) { const q = B[Math.floor(this.rand() * B.length)]; this.add(f, this.vary(q.w, 1.5), this.body(q.b, 1.5), q.g); } else { const w = new Float32Array(NB); for (let k = 0; k < NB; k++) w[k] = this.g() * .6; this.add(f, w, [cl(.35 + this.g() * .2, 0, 1), cl(1 + this.g() * .15, .6, 1.8), cl(1 + this.g() * .15, .5, 1.8)], 0); } } }
   /* body: how much of a hunter it is (0 grazer … 1 hunter), its size, its top speed */
-  add(f, w, b, g, x, y, e) { this.born && this.born[f]++; this.C.push({ id: this.id++, f, w, b, g: g || 0, x: x ?? this.rand() * W, y: y ?? this.rand() * H, px: 0, py: 0, a: this.rand() * 6.28, v: 0, e: e || 60 * b[1], age: 0, mem: new Float64Array(HID), kids: 0, ate: 0, bite: 0 }); const c = this.C[this.C.length - 1]; c.px = c.x; c.py = c.y; return c; }
+  add(f, w, b, g, x, y, e) { if (this.g2 && x === undefined) { const S = this.nest[f], c = S.length ? S[Math.floor(this.rand() * S.length)] : [this.rand() * W, this.rand() * H]; [x, y] = this.g2.free((c[0] + (S.length ? this.g() * 2.5 : 0) + W) % W, (c[1] + (S.length ? this.g() * 2.5 : 0) + H) % H, '#w'); } this.born && this.born[f]++; this.C.push({ id: this.id++, f, w, b, g: g || 0, x: x ?? this.rand() * W, y: y ?? this.rand() * H, px: 0, py: 0, a: this.rand() * 6.28, v: 0, e: e || 60 * b[1], age: 0, mem: new Float64Array(HID), kids: 0, ate: 0, bite: 0 }); const c = this.C[this.C.length - 1]; c.px = c.x; c.py = c.y; return c; }
   vary(w, k) { const c = Float32Array.from(w), s = .22 * this.opts.mut * (k || 1); for (let i = 0; i < NB; i++) if (this.rand() < .09) c[i] += this.g() * s; return c; }
   body(b, k) { const s = .05 * this.opts.mut * (k || 1); return [cl(b[0] + this.g() * s, 0, 1), cl(b[1] + this.g() * s, .5, 2), cl(b[2] + this.g() * s, .4, 2)]; }
   sprout() { // plants grow in clumps
-    const q = this.P.length && this.rand() < .72 ? this.P[Math.floor(this.rand() * this.P.length)] : null; this.P.push(q ? { x: (q.x + this.g() * 2.2 + W) % W, y: (q.y + this.g() * 2.2 + H) % H } : { x: this.rand() * W, y: this.rand() * H });
+    const q = this.P.length && this.rand() < .72 ? this.P[Math.floor(this.rand() * this.P.length)] : null, n = (q ? { x: (q.x + this.g() * 2.2 + W) % W, y: (q.y + this.g() * 2.2 + H) % H } : { x: this.rand() * W, y: this.rand() * H }); if (this.g2) { const u = this.g2.at(n.x, n.y); if (u === '#' || u === 'w' || u === 'd') return; if (u === 'R' && this.rand() < .8) this.P.push({ x: n.x + .3, y: Math.min(H - .01, n.y + .3) }); } this.P.push(n);
   }
   /* can a eat b? Hunters eat what's smaller than they are and not close family */
   eats(a, b) { return a.b[0] > .45 && b.b[1] * (.75 + .5 * b.b[0]) < a.b[1] * (.7 + .75 * a.b[0]) && !(a.f === b.f && Math.abs(a.b[0] - b.b[0]) < .3); }
+  /* a person at the wheel of one creature: { id, x, y } to head for, or nothing to stand still */
+  steer(c) { const h = this.hero; if (h.x == null) { c.o0 = 0; c.o1 = -1; return; } const dx = wrap(h.x - c.x, W), dy = wrap(h.y - c.y, H), d = Math.atan2(dy, dx) - c.a; c.o0 = cl(Math.atan2(Math.sin(d), Math.cos(d)) * 1.6, -1, 1); c.o1 = Math.hypot(dx, dy) < .5 ? -1 : 1; }
   step() {
-    this.t++; const C = this.C, P = this.P, grid = new Array(GW * GH), pg = new Array(GW * GH), at = (x, y) => Math.floor(y / CELL) * GW + Math.floor(x / CELL);
+    if (this.opts.map !== this.map0 || this.opts.lay !== this.lay1) { this.map0 = this.opts.map; this.lay1 = this.opts.lay; this.land(); }
+    this.t++; const C = this.C, G2 = this.g2, P = this.P, grid = new Array(GW * GH), pg = new Array(GW * GH), at = (x, y) => Math.floor(y / CELL) * GW + Math.floor(x / CELL);
     for (const c of C) { const i = at(c.x, c.y); (grid[i] || (grid[i] = [])).push(c); } for (const p of P) { const i = at(p.x, p.y); (pg[i] || (pg[i] = [])).push(p); }
     const born = [], meat = this.opts.meat ?? 1, tire = this.opts.tire ?? 1, life = this.opts.life ?? 1;
     for (const c of C) {
@@ -56,7 +65,7 @@ SL.Eco = class {
         const ca = Math.cos(c.a), sa = Math.sin(c.a); let k = 0; for (const [u, d, R] of [[p1, pd, 6], [q1, qd, 7], [h1, hd, 7]]) { if (u) { const L = Math.sqrt(d) || .01, dx = wrap(u.x - c.x, W) / L, dy = wrap(u.y - c.y, H) / L; X[k++] = 1 - L / R; X[k++] = dx * ca + dy * sa; X[k++] = -dx * sa + dy * ca; } else { X[k++] = 0; X[k++] = 0; X[k++] = 0; } }
         X[k++] = Math.min(2, c.e / (60 * c.b[1])) - .5; X[k++] = c.v; X[k++] = Math.min(1, kin / 6); X[k++] = c.b[0] * 2 - 1; X[k++] = 1; SL.simNet(D, c.w, X, c.mem, O); c.o0 = O[0]; c.o1 = O[1];
       }
-      c.a += (c.o0 || 0) * 3 * DT; c.v = Math.max(0, .5 + .5 * (c.o1 || 0)); const s = c.v * c.b[2] * 3.2 * DT / (.6 + .4 * c.b[1]); c.x = (c.x + Math.cos(c.a) * s + W) % W; c.y = (c.y + Math.sin(c.a) * s + H) % H;
+      if (this.hero && this.hero.id === c.id) this.steer(c); c.a += (c.o0 || 0) * 3 * DT; c.v = Math.max(0, .5 + .5 * (c.o1 || 0)); const s = c.v * c.b[2] * 3.2 * DT / (.6 + .4 * c.b[1]) * (G2 && G2.at(c.x, c.y) === 'w' ? .4 : 1); let nx = (c.x + Math.cos(c.a) * s + W) % W, ny = (c.y + Math.sin(c.a) * s + H) % H; if (G2 && G2.at(nx, ny) === '#') { if (G2.at(nx, c.y) !== '#') ny = c.y; else if (G2.at(c.x, ny) !== '#') nx = c.x; else { nx = c.x; ny = c.y; } if (!this.hero || this.hero.id !== c.id) c.a += c.id % 2 ? .5 : -.5; } c.x = nx; c.y = ny; // rocks turn them aside
       c.e -= DT * (1.1 * c.b[1] ** .75 + 1.5 * c.b[1] * (c.v * c.b[2]) ** 2 * .6 * tire + .25 * c.b[2]); const age = c.age / life; if (age > 2600) c.e -= .05 * DT * (age - 2600) / 100; if (age > 4500) c.e = 0;
       if (p1 && c.e > 0) { const dx = wrap(p1.x - c.x, W), dy = wrap(p1.y - c.y, H), r = .45 + .35 * c.b[1]; if (dx * dx + dy * dy < r * r) { p1.x0 = 1; c.e += 20 * (1 - c.b[0]) ** .8; c.ate++; } }
       if (q1 && c.e > 0 && !c.bite) { const dx = wrap(q1.x - c.x, W), dy = wrap(q1.y - c.y, H), r = .4 + .4 * (c.b[1] + q1.b[1]) / 2; if (dx * dx + dy * dy < r * r && q1.e > 0) { c.e += (25 * q1.b[1] + .5 * q1.e) * c.b[0] * meat; q1.e = 0; q1.eaten = 1; c.ate++; c.bite = 6; this.ev.push([c.x, c.y, this.t]); } }
