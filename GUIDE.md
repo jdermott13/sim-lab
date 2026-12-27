@@ -23,7 +23,8 @@ A brain is a flat list of numbers whose meaning depends on the order of senses a
 | `gen.js`, `genui.js` | Level generator and its sheet |
 | `sims.js` | The simulation framework: brains, `SL.SimTrainer`, exams, ratings |
 | `kingdom.js`, `wild.js`, `more.js`, `eco.js` | The simulations (`eco.js` is Wild) |
-| `simui.js` | Drawing, controls and settings for all simulations |
+| `simart.js` | How every simulation is drawn: the crew, the blueprint floor, coins, boxes, zones, enemies (`SL.ART`), and one drawing per simulation (`SL.SIMART`) |
+| `simui.js` | Controls and settings for all simulations |
 | `arena.js`, `arenaui.js` | Campaign, cups, saved crews, trophies |
 | `plan.js` | Training plans |
 | `par.js`, `host.js`, `simhost.js`, `worker.js` | Running training in the background on several cores |
@@ -46,7 +47,8 @@ New files must be listed in `index.html`, in `sw.js` (offline), and in `worker.j
 
 - a class with `step()`, `done` and `result()`, where `result()` returns `{ win, score, stats }` with one entry per player. `win` is what the rating shows; `score` is what they're bred for, so give partial credit there.
 - an entry in `SL.SIMS` with `IN`, `HID`, `OUT` (brain size), `seats`, `opts`, `make`, `bots`.
-- in `simui.js`: an entry in `INFO`, `NAMES` and `ORDER`, and a drawing function in `DRAW`.
+- in `simui.js`: an entry in `INFO`, `NAMES` and `ORDER`.
+- in `simart.js`: a drawing in `SL.SIMART`. Use `SL.ART.guy` for every player and `SL.ART.floor` for the ground, so Bolt, Sage and Jinx and the blueprint look stay the same everywhere.
 
 Check it with scripted players first. If one simple plan beats everything, there is nothing to learn. If random brains already score well, there isn't either.
 
