@@ -5,7 +5,7 @@
 'use strict';
 const SL = G.SL; SL.SIMS = SL.SIMS || {};
 /* a small brain with memory: senses → hidden layer (which also sees its own last state) → actions */
-SL.simSize = d => d.IN * d.HID + d.HID * d.HID + d.HID + d.HID * d.OUT + d.OUT;
+SL.simSize = d => d.IN * d.HID + d.HID * d.HID + d.HID + d.HID * d.OUT + d.OUT + (d.tail ? SL.simSize(d.tail) : 0); // tail: a second small brain behind the first, for a second kind of body
 SL.simNet = function (d, w, x, mem, out) {
   const I = d.IN, H = d.HID, O = d.OUT, h = SL.simH || (SL.simH = new Float64Array(64)); let p = 0;
   for (let j = 0; j < H; j++) { let s = 0; for (let i = 0; i < I; i++) s += w[p++] * x[i]; h[j] = s; }
@@ -16,6 +16,8 @@ SL.simNet = function (d, w, x, mem, out) {
   for (let k = 0; k < O; k++) out[k] = Math.tanh(out[k] + w[p++]);
 };
 SL.simOpts = (id, o) => Object.assign({}, SL.SIMS[id].opts, o || {});
+/* who the scripted players are. Newer ones stay out of a simulation that was trained before they existed, so its rating keeps meaning the same */
+SL.botsOf = (id, o) => { const d = SL.SIMS[id], B = Object.keys(d.bots || {}); return d.first && o && o.foes === 'old' ? B.filter(b => d.first.includes(b)) : B; };
 /* one whole game. who: per seat { w } (a brain), { bot } (a scripted player) */
 SL.simPlay = (id, opts, who, seed) => { const g = SL.SIMS[id].make(opts, who, seed); while (!g.done) g.step(); return g.result(); };
 
@@ -30,7 +32,7 @@ SL.SimTrainer = class {
   constructor(id, crew, o) {
     o = o || {}; const d = this.d = SL.SIMS[id]; this.id = this.simId = id; this.crew = crew; this.opts = SL.simOpts(id, o.opts); this.rng = seeded(o.seed || (Date.now() & 0x7fffffff)); this.par = o.par || null;
     this.P = d.P || 24; this.K = d.many ? d.many(this.opts) : d.K || 3; this.N = SL.simSize(d); this.gen = o.gens || 0; this.rates = (o.rates || []).slice(); this.log = []; this.old = [0, 1, 2].map(s => ((o.old || [])[s] || []).map(w => this.fit1(w)).filter(Boolean));
-    this.bots = Object.keys(d.bots || {});
+    this.bots = SL.botsOf(id, this.opts); const F = SL.SIMS[id].first; this.easy = F && F.length < this.bots.length ? F : null; // most practice games are against the simpler scripted players; the tests use them all
     this.pops = [0, 1, 2].map(s => {
       const t = crew[s].traits, sig = .08 + .22 * t.curiosity, b = o.brains && o.brains[s] ? this.fit1(o.brains[s]) : null;
       return { sig0: sig, sig, stall: 0, best: b, M: Array.from({ length: this.P }, (_, i) => b && i < this.P * .75 ? (i ? this.mut(b, sig) : Float32Array.from(b)) : this.fresh()) };
@@ -52,7 +54,7 @@ SL.SimTrainer = class {
     const n = this.d.seats(this.opts) - 1, o = [0, 1, 2].filter(q => q !== s && this.pops[q].best), L = [];
     if (this.d.team && this.rng() < .5) return [0, 1, 2].filter(q => q !== s).slice(0, n).map(q => ({ self: 1, ai: q })); // practice with copies of itself: speaking and listening have to grow together
     if (this.d.team) return [0, 1, 2].filter(q => q !== s).slice(0, n).map(q => ({ w: this.pops[q].best || this.pops[q].M[0], ai: q }));
-    for (let i = 0; i < n; i++) { const r = this.rng(), H = this.old.flatMap((h, q) => h.map(w => ({ w, ai: q }))); L.push(o.length && r < .45 ? (q => ({ w: this.pops[q].best, ai: q }))(o[Math.floor(this.rng() * o.length)]) : H.length && r < .65 ? H[Math.floor(this.rng() * H.length)] : this.bots.length ? { bot: this.bots[Math.floor(this.rng() * this.bots.length)] } : { w: this.pops[(s + 1 + i) % 3].M[0], ai: (s + 1 + i) % 3 }); }
+    for (let i = 0; i < n; i++) { const r = this.rng(), H = this.old.flatMap((h, q) => h.map(w => ({ w, ai: q }))); L.push(o.length && r < .45 ? (q => ({ w: this.pops[q].best, ai: q }))(o[Math.floor(this.rng() * o.length)]) : H.length && r < .65 ? H[Math.floor(this.rng() * H.length)] : this.bots.length ? { bot: (B => B[Math.floor(this.rng() * B.length)])(this.easy && this.rng() < .65 ? this.easy : this.bots) } : { w: this.pops[(s + 1 + i) % 3].M[0], ai: (s + 1 + i) % 3 }); }
     return L;
   }
   step() { // one generation

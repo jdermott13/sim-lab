@@ -39,6 +39,12 @@ New files must be listed in `index.html`, in `sw.js` (offline), and in `worker.j
 
 **A new built-in level.** Add an entry at the **end** of the list in `puzzles.js` (the order sets the id). The letters are explained above `SL.fromMap` in `engine.js`. Labs that already exist only get it through `migrateRange` in `app.js`.
 
+**A new rule for a simulation that already exists.** Add it to `opts` (on, for anyone who starts fresh), to `plain` (off, for anyone who already trained), and to `SWITCH` (the switch in the settings). With the switch off, every game must play out exactly as before.
+
+**Scripted players added later.** List the original ones in `first`. Simulations trained before keep being tested against those (`foes: 'old'`), so their ratings stay comparable.
+
+**Map sizes.** `sizes` in a simulation's `SPEC` entry; the simulation reads them with `SL.sizeOf`.
+
 **A trophy.** One line in `SL.TROPHIES` in `arenaui.js`: a name, a description and a test.
 
 **A slider.** Add a line to a simulation's `RULES`: `[key, label, min, max, step, normal value, unit]`, then read `o.rules.key` in its constructor, falling back to the normal value. The settings sheet draws it by itself.
