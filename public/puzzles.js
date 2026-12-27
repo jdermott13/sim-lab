@@ -414,7 +414,88 @@ SL.starterPuzzles = function () {
       '..................',
       '..................',
       '..G............G..'], { goal: 'horde', mode: 'shared', time: 240, genCap: 1500, tools: T({ shoot: true }), gun: { mag: 8, spare: 16, reload: 1.2 }, horde: { rounds: 5, first: 4, more: 1, hp: 1, sp: 1, refill: false, win: 'endless', kinds: true } },
-      'Everything at once: boarded windows, one purse, paid doors, runners, brutes, and rounds that never stop. Getting through round 5 counts as solved. This is what the other zombie levels train for.']
+      'Everything at once: boarded windows, one purse, paid doors, runners, brutes, and rounds that never stop. Getting through round 5 counts as solved. This is what the other zombie levels train for.'],
+    ['Close Quarters', [
+      '.G..........G.',
+      '..............',
+      '.@@@@@..@@@@@.',
+      '.@...@..@...@.',
+      '.@...@..@...@.',
+      '.@..........@.',
+      '.@...@..@...@.',
+      '.@@@@@..@@@@@.',
+      '..............',
+      '..............',
+      '.@@@@@..@@@@@.',
+      '.@...@..@...@.',
+      '.@....AB....@.',
+      '.@...@C.@...@.',
+      '.@@@@@..@@@@@.',
+      '..............',
+      '..............',
+      '.G..........G.'], { goal: 'horde', mode: 'shared', time: 120, genCap: 800, tools: T({ shoot: true }), gun: { mag: 6, spare: 36, reload: 1.2, kind: 'shot' }, horde: { rounds: 5, first: 6, more: 2, hp: 2, sp: 1.1 } },
+      'Shotguns only. They hit hard up close and do nothing from across the room.'],
+    ['The Giant', [
+      '......G.......',
+      '..............',
+      '..............',
+      '..............',
+      '..--......--..',
+      '..............',
+      '..............',
+      '......@@......',
+      '......@@......',
+      '..............',
+      '..............',
+      '..--......--..',
+      '..............',
+      '.......$......',
+      '....A..B..C...',
+      '..............'], { goal: 'horde', mode: 'race', time: 120, genCap: 1000, tools: T({ shoot: true }), gun: { mag: 8, spare: 32, reload: 1.2 }, horde: { rounds: 4, first: 3, more: 1, hp: 1, sp: 1, boss: 2 } },
+      'A boss leads every second round. Keep your distance and keep shooting.'],
+    ['Crossroads', [
+      '.....G....G.....',
+      '................',
+      '................',
+      '@@@@@......@@@@@',
+      '....@......@....',
+      '.*..W......W..$.',
+      '....@......@....',
+      '@@@@@......@@@@@',
+      '................',
+      '......A..B......',
+      '.......C........',
+      '@@@@@......@@@@@',
+      '....@......@....',
+      '....W......W..*.',
+      '....@......@....',
+      '@@@@@......@@@@@',
+      '................',
+      '................',
+      '................',
+      '.....G....G.....'], { goal: 'horde', mode: 'shared', time: 180, genCap: 1200, tools: T({ shoot: true }), gun: { mag: 8, spare: 24, reload: 1.2 }, horde: { rounds: 6, first: 4, more: 2, hp: 1, sp: 1, win: 'endless', kinds: true, refill: false } },
+      'Enemies from both ends, and a machine gun or a long rifle in the side rooms. Which one, and who gets it?'],
+    ['Last Train', [
+      '.G..............G.',
+      '..................',
+      '..................',
+      '.@@@@W@@@@@@W@@@@.',
+      '.@..............@.',
+      '.@..............@.',
+      '.W..............W.',
+      '.@@@@..@@@@..@@@@.',
+      '.@..............@.',
+      '.@.....A..B.....@.',
+      '.@......C.......@.',
+      '.@@@@%%@@@@%%@@@@.',
+      '.@......@.......@.',
+      '.@..$...@....*..@.',
+      '.@......@.......@.',
+      '.@@@@@@@@@@@@@@@@.',
+      '..................',
+      '..................',
+      '.G..............G.'], { goal: 'horde', mode: 'shared', time: 270, genCap: 2000, tools: T({ shoot: true }), gun: { mag: 8, spare: 24, reload: 1.2 }, horde: { rounds: 7, first: 4, more: 1, hp: 1, sp: 1, win: 'endless', kinds: true, boss: 5, refill: false } },
+      'Boards, doors, a shotgun, runners, brutes, and a boss in round five. Harder than The Long Night.']
   ];
   return list.map(([name, rows, opt, blurb], i) => {
     const pz = SL.fromMap(rows, opt);
@@ -427,6 +508,9 @@ SL.starterPuzzles = function () {
     if (name === 'Safe House') { pz.revive = true; pz.shops.forEach(q => { q.cost = q.kind === 'gun' ? 400 : 100; }); }
     if (name === 'How Long?') { pz.revive = true; pz.health = 3; pz.shops.forEach(q => { q.kind = q.kind === 'gun' ? 'armor' : q.kind; q.cost = q.kind === 'armor' ? 400 : 200; }); }
     if (name === 'The Long Night') { pz.revive = true; pz.health = 3; pz.shops.forEach(q => { q.cost = q.kind === 'gun' ? 500 : q.kind === 'door' ? 250 : 150; }); pz.shops.push({ x: 8, y: 11, kind: 'armor', cost: 400 }); }
+    if (name === 'Close Quarters' || name === 'Crossroads' || name === 'Last Train') { pz.revive = true; pz.health = 3; }
+    if (name === 'Crossroads') { pz.shops.forEach(q => { q.cost = q.kind === 'gun' ? 400 : 150; }); const g = pz.shops.filter(q => q.kind === 'gun'); g[0].kind = 'rapid'; g[1].kind = 'rifle'; pz.bars.forEach(q => { q.n = 3; }); }
+    if (name === 'Last Train') { pz.shops.forEach(q => { q.cost = q.kind === 'gun' ? 450 : q.kind === 'door' ? 250 : 150; if (q.kind === 'gun') q.kind = 'shot'; }); pz.shops.push({ x: 8, y: 5, kind: 'armor', cost: 400 }); }
     if (name === 'Moving Targets') pz.targets.forEach((q, k) => { q.hp = 2; if (k % 2) q.sp = 1.5; });
     return pz;
   });

@@ -1,0 +1,48 @@
+/* Sim Lab: the guide inside the app. Plain text by topic. */
+(function () {
+'use strict';
+const SL = window.SL, G = [
+['Where to start', `Train First Steps, then Over the Wall. Each takes a minute or two. Then try a simulation: Racing learns fastest and is fun to watch. For the long haul, set up a Training plan and leave the app open.`],
+['How they learn', `Each AI has a small brain: a few thousand numbers that turn what it senses into what it does. Every generation makes slightly changed copies, tries them all, and keeps the ones that did best. Nobody tells them how to solve anything.
+Progress comes in jumps. Long flat stretches are normal, and luck matters: the same level can take one AI ten generations and another a thousand.`],
+['When they’re stuck', `Give it more generations first. After about a thousand without progress, try one of these:
+• Clone the level and make it easier (more time, more health, a wider gap). Train there, then go back: they start from what they learned.
+• Train a level that practises the missing skill.
+• Change a personality. More curiosity means bigger changes; more patience means sticking with an idea longer.
+• For the zombies, follow the order of the training plan. Shooting comes first.
+Wiping a brain rarely helps. Make a backup before you do.`],
+['Building levels', `Pick a piece, tap or drag on the grid. Two fingers zoom and move. Tap a placed drone, target, barricade, door or buy spot for its settings. Copy picks a piece up with all its settings. The gear button sets the goal, mode, time and tools.
+Walls come in three heights. An AI can jump onto a low wall, needs a box or a ramp for a wall, and can never climb a big wall.
+“Practice on 5 variations” makes them better at new layouts, at about twice the training time.`],
+['The level generator', `Generate builds a level from parts that can each be beaten and checks it. Difficulty 1 is solved almost at once. At 5, some take hundreds of generations and a few may never fall, Delivery most of all. Generated levels are ordinary levels: edit them, clone them, put them in a plan.`],
+['Zombies', `Enemies come out of the gates and walk to the nearest AI. Boards on windows hold them for a while; standing next to one and holding grab puts boards back. Points come from hits and pay for bullets, guns, health and doors.
+Runners are small and quick. Brutes take three times the hits and hit for two. A boss takes a lot of bullets and speeds up when it’s hurt. Endless levels count as solved at the goal round and then keep going.
+Guns: the shotgun is for close range, the machine gun empties fast, the long rifle goes through a line of enemies. Each AI carries one bought gun.`],
+['Simulations', `Every simulation has its own small brains. The percentages come from the same test games every time, against scripted players who never change. So if a number goes up, they really got better.
+Crew shows your three against each other. Against scripted shows one of them in a test-style game. Saved crews mixes in crews from the Arena. Play puts you in.
+The gear button changes the rules. New rules mean a new game: the chart starts again, but the brains carry over.`],
+['Kingdoms', `Workers earn gold, soldiers take land, and the king goes where he’s needed. He fights like three soldiers and heals at home. If he’s caught, half his gold goes to the captor.
+Two kings who both offer peace trade with each other until one attacks. Everyone sees who broke their word.
+Orders change what a king is trained for. “Get rich” makes a farmer who betrays; “Keep the peace” makes a good neighbour. Give an order, train at least a hundred generations, then watch.`],
+['Racing, Soccer, Market, Herd', `Racing: draw your own track. Tight corners take longest to learn. Cutting across the grass doesn’t count.
+Soccer: each AI runs both players of a team. Expect a hundred generations or more before one learns to carry the ball and score.
+Market: each shop makes one thing well. High prices scare buyers off, low ones leave money on the table.
+Herd: a crowd confuses the wolf but eats the grass bare.`],
+['Wild, Signals, Sumo, Trust', `Wild has no goal. The family tree shows new kinds appearing and dying out. Less food and more difference between young ones make things change faster.
+Signals: watch the table of words. When all three use the same sound for a spot, they have a shared word.
+Sumo: a shrinking ring; a bad dash sends you out.
+Trust: change the points in the rules and see whether they get kinder or meaner.`],
+['The Arena', `Campaign: sixteen provinces, one war a turn. Gold, heroes and a reputation carry over. Watch, or take a king’s place yourself.
+Cup: everyone plays everyone in the sports you pick, then the best three play a final.
+Crews: save your crew’s simulation brains, start fresh or train them differently, and let the two crews meet. Send a crew to a friend as a file.`],
+['Speed and battery', `Speed “Max” trains fastest and hides most of the action. More → Power sets how hard your phone works. Training stops when you leave the app or lock the phone.
+Slow ones: big team levels, zombie levels with many rounds, and four kingdoms with “Last one standing”.`],
+['Keeping your lab safe', `Save & move → Save a lab file puts everything in one file. Do it now and then, and always before trying something drastic. On an iPhone, a lab opened from the home screen icon is separate from one opened in Safari.
+Cloud save keeps a copy on the site under a private code. Write the code down: it can’t be recovered.`]
+];
+SL.openGuide = function (A) {
+  const { $, sheet, esc } = A, close = sheet(`<h3>Guide</h3><input id="gdQ" type="search" placeholder="Search" aria-label="Search the guide" style="width:100%;background:var(--bg2);border:1.5px solid rgba(143,208,255,.45);border-radius:10px;min-height:44px;padding:0 12px;margin:4px 0 8px"><div id="gdL"></div><div class="row" style="margin-top:12px"><button id="gdT">Replay the introduction</button><span class="sp"></span><button class="pri" id="gdX">Close</button></div>`, () => { });
+  const draw = q => { q = q.trim().toLowerCase(); $('#gdL').innerHTML = G.filter(([t, b]) => !q || (t + b).toLowerCase().includes(q)).map(([t, b]) => `<details class="fld" ${q ? 'open' : ''} style="border-bottom:1px solid rgba(143,208,255,.2)"><summary style="cursor:pointer;min-height:40px;font-weight:600">${esc(t)}</summary>${b.split('\n').map(p => `<p class="small" style="margin:4px 0 8px;line-height:1.5">${esc(p)}</p>`).join('')}</details>`).join('') || '<p class="muted">Nothing found.</p>'; };
+  draw(''); $('#gdQ').oninput = e => draw(e.target.value); $('#gdX').onclick = close; $('#gdT').onclick = () => { close(); A.tutorial(); };
+};
+})();

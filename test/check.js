@@ -1,0 +1,10 @@
+// Quick health check. From the repository folder: node test/check.js
+const path = require('path'), P = f => require(path.join(__dirname, '..', 'public', f + '.js'));
+for (const f of ['engine', 'evo', 'par', 'puzzles', 'gen', 'sims', 'kingdom', 'wild', 'more', 'eco', 'simhost', 'arena']) P(f);
+let bad = 0; const say = (ok, t) => { console.log((ok ? 'ok   ' : 'FAIL ') + t); if (!ok) bad++; };
+for (const p of SL.starterPuzzles()) { const I = SL.validate(p); let end = ''; try { const W = new SL.World(p, (SL.effectiveMode(p) === 'race' ? [0] : [0, 1, 2]).map(s => ({ slot: s, w: Float32Array.from({ length: SL.NW }, () => Math.random() - .5), role: p.roles[s] })), 7, SL.fields(p), {}); while (!W.done) W.step(); end = 'ran ' + (W.t / 15).toFixed(0) + 's'; } catch (e) { I.push(e.message); } say(!I.length, `level ${p.name}: ${I[0] || end}`); }
+for (const type of Object.keys(SL.GEN)) { let n = 0; for (let d = 1; d <= 5; d++) for (let s = 1; s <= 20; s++) if (SL.makeLevel({ type, diff: d, size: s % 3, seed: s * 91 })) n++; say(n === 100, `generator ${type}: ${n} of 100`); }
+for (const [id, S] of Object.entries(SL.SIMS)) { const o = SL.simOpts(id), B = Object.keys(S.bots), w = {}, n = {}; try { for (let i = 0; i < 60; i++) { const who = Array.from({ length: S.seats(o) }, (_, k) => B.length ? { bot: B[(i * (k + 1) + k) % B.length] } : { w: new Float32Array(SL.simSize(S)) }), x = SL.simPlay(id, o, who, i * 31); if (x.win.some(v => !isFinite(v)) || x.score.some(v => !isFinite(v))) throw new Error('a score is not a number'); who.forEach((q, k) => { if (q.bot) { w[q.bot] = (w[q.bot] || 0) + x.win[k]; n[q.bot] = (n[q.bot] || 0) + 1; } }); }
+  const t = new SL.SimTrainer(id, SL.starterCrew(), { seed: 1 }); t.step(); say(true, `simulation ${id}: ${B.map(b => `${b} ${Math.round(100 * w[b] / n[b])}%`).join(', ') || 'team game'}`); } catch (e) { say(false, `simulation ${id}: ${e.message}`); } }
+{ const e = new SL.Eco({ seed: 3 }); for (let i = 0; i < 3000; i++) e.step(); say(e.C.length > 0, `wild: ${e.C.length} alive after 10 minutes`); }
+console.log(bad ? `${bad} problem(s)` : 'All good.'); process.exit(bad ? 1 : 0);

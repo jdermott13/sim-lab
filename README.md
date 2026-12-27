@@ -1,6 +1,6 @@
 # Sim Lab
 
-Build puzzles, zombie levels and little kingdoms, and watch three small AIs (Bolt, Sage and Jinx) learn to handle them by trial and error. Everything runs in your browser. There is no build step and nothing to install to play.
+Build puzzles, zombie levels, kingdoms and race tracks, and watch three small AIs (Bolt, Sage and Jinx) learn to handle them by trial and error. Everything runs in your browser. There is no build step and nothing to install to play.
 
 ## Put it online with Cloudflare
 
@@ -35,5 +35,7 @@ Then open the address on your phone and add it to your home screen (Share, then 
 | `public/app.js`, `render.js`, `tools.js`, `recap.js` | the screens |
 | `public/store.js`, `sync.js`, `move.js` | saving, cloud save, lab files |
 | `worker/index.js` | the small cloud-save server |
+
+Want to change something or add your own? See [GUIDE.md](GUIDE.md). `node test/check.js` tells you whether everything still works.
 
 Fonts: Chakra Petch and IBM Plex Sans, both under the SIL Open Font License (`public/fonts`).

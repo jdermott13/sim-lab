@@ -32,6 +32,7 @@ class Realm {
     this.pact = new Int32Array(16).fill(-1); this.grudge = new Int32Array(16).fill(-999); this.start = null; // pact[a * 4 + b]: when it began, -1 for none
     for (const k of this.k) { for (let i = 0; i < PW * PH; i++) { const x = i % PW * 2 + 1, y = Math.floor(i / PW) * 2 + 1; if (hyp(x - k.hx, y - k.hy) < 3.3) { this.owner[i] = k.i; this.hold[i] = 1; } } for (let s = 0; s < 2; s++) this.recruit(k); k.px = k.x; k.py = k.y; }
     if (this.lake) for (let i = 0; i < PW * PH; i++) if (this.lake[i]) this.owner[i] = -1;
+    if (o.start) this.k.forEach((k, i) => { const s = o.start[i]; if (!s) return; k.gold += s.gold || 0; k.work = Math.min(K.maxW, k.work + (s.work || 0)); for (let q = 0; q < (s.soldiers || 0); q++) this.recruit(k); for (let q = 0; q < (s.heroes || 0); q++) { this.recruit(k); const u = k.S[k.S.length - 1]; u.hero = true; u.kills = 3; u.hp = K.shp * 1.6; } k.wall = Math.min(3, s.wall || 0); k.keep += 40 * k.wall; k.st.broke = s.broke || 0; }); // what a kingdom brings along from earlier wars (campaign)
     this.count(); this.start = this.owner.slice();
   }
   allied(a, b) { return this.pact[a.i * 4 + b.i] >= 0; }

@@ -3,7 +3,7 @@
 (function () {
 'use strict';
 const SL = window.SL;
-const ZED = ['starter9', 'starter10', 'starter11', 'starter20', 'starter13', 'starter17', 'starter18', 'starter12', 'starter15', 'starter14', 'starter16', 'starter19', 'starter21', 'starter22'];
+const ZED = ['starter9', 'starter10', 'starter11', 'starter20', 'starter13', 'starter17', 'starter18', 'starter12', 'starter15', 'starter14', 'starter16', 'starter19', 'starter21', 'starter23', 'starter24', 'starter25', 'starter22', 'starter26'];
 SL.labPlan = function (A) {
   const { $, S, esc, sheet, toast, persist } = A; let live = false, busy = false, top = null; // live: this visit is running the plan
   const get = () => S.meta.plan, pz = id => S.puzzles.find(p => p.id === id), avg = v => { v = (v || []).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
