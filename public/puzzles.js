@@ -351,7 +351,70 @@ SL.starterPuzzles = function () {
       '..............',
       '..............',
       '......G.......'], { goal: 'horde', mode: 'shared', time: 90, genCap: 800, tools: T({ shoot: true }), gun: { mag: 6, spare: 4, reload: 1.2 }, horde: { rounds: 4, first: 4, more: 2, hp: 1, sp: 1, refill: false } },
-      'Not enough bullets for four rounds, one purse, and the ammo is behind a paid door. Try Stock Up first.']
+      'Not enough bullets for four rounds, one purse, and the ammo is behind a paid door. Try Stock Up first.'],
+    ['Fast and Tough', [
+      '.G..........G.',
+      '..............',
+      '..............',
+      '..............',
+      '..............',
+      '...@......@...',
+      '..............',
+      '..............',
+      '..............',
+      '..............',
+      '..............',
+      '..............',
+      '.....ABC......',
+      '..............',
+      '..............',
+      '..............'], { goal: 'horde', mode: 'race', time: 75, genCap: 800, tools: T({ shoot: true }), gun: { mag: 8, spare: 32, reload: 1.2 }, horde: { rounds: 4, first: 4, more: 2, hp: 1, sp: 1, kinds: true } },
+      'Small quick runners, and big brutes that take three hits and hit for two. Learn which one to deal with first.'],
+    ['How Long?', [
+      '..G.......G..',
+      '.............',
+      '.............',
+      '.............',
+      '.@@@@W.W@@@@.',
+      '.@.........@.',
+      '.@.........@.',
+      '.@..A...B..@.',
+      '.@....C....@.',
+      '.@.........@.',
+      '.@.$.....*.@.',
+      '.@.........@.',
+      '.@@@@W.W@@@@.',
+      '.............',
+      '.............',
+      '.............',
+      '..G.......G..'], { goal: 'horde', mode: 'shared', time: 180, genCap: 800, tools: T({ shoot: true }), gun: { mag: 8, spare: 24, reload: 1.2 }, horde: { rounds: 7, first: 4, more: 1, hp: 1, sp: 1, win: 'endless' } },
+      'The rounds never stop. Getting through round 7 counts as solved. How far can they go?'],
+    ['The Long Night', [
+      '..G............G..',
+      '..................',
+      '..................',
+      '.@@@W@@@@@@@@W@@@.',
+      '.@......@@......@.',
+      '.@......@@......@.',
+      '.@..............@.',
+      '.@......@@......@.',
+      '.@......@@......@.',
+      '.@@@..@@@@@@..@@@.',
+      '.@..............@.',
+      '.@..............@.',
+      '.W....A....B....W.',
+      '.@......C.......@.',
+      '.@..............@.',
+      '.@..............@.',
+      '.@@@%%@@@@@@%%@@@.',
+      '.@......@@......@.',
+      '.@..$...@@...*..@.',
+      '.@......@@......@.',
+      '.@@@@@@@@@@@@@@@@.',
+      '..................',
+      '..................',
+      '..G............G..'], { goal: 'horde', mode: 'shared', time: 240, genCap: 1500, tools: T({ shoot: true }), gun: { mag: 8, spare: 16, reload: 1.2 }, horde: { rounds: 8, first: 4, more: 1, hp: 1, sp: 1, refill: false, win: 'endless', kinds: true } },
+      'Everything at once: boarded windows, one purse, paid doors, runners, brutes, and rounds that never stop. This is what the other zombie levels train for.']
   ];
   return list.map(([name, rows, opt, blurb], i) => {
     const pz = SL.fromMap(rows, opt);
@@ -362,6 +425,8 @@ SL.starterPuzzles = function () {
     if (name === 'Save Up') pz.shops.forEach(q => { q.cost = q.kind === 'gun' ? 350 : 150; });
     if (name === 'Board Up') pz.bars.forEach(b => { b.n = 6; });
     if (name === 'Safe House') { pz.revive = true; pz.shops.forEach(q => { q.cost = q.kind === 'gun' ? 400 : 100; }); }
+    if (name === 'How Long?') { pz.revive = true; pz.health = 3; pz.shops.forEach(q => { q.kind = q.kind === 'gun' ? 'armor' : q.kind; q.cost = q.kind === 'armor' ? 400 : 200; }); }
+    if (name === 'The Long Night') { pz.revive = true; pz.health = 3; pz.shops.forEach(q => { q.cost = q.kind === 'gun' ? 500 : q.kind === 'door' ? 250 : 150; }); pz.shops.push({ x: 8, y: 11, kind: 'armor', cost: 400 }); }
     if (name === 'Moving Targets') pz.targets.forEach((q, k) => { q.hp = 2; if (k % 2) q.sp = 1.5; });
     return pz;
   });

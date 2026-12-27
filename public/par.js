@@ -17,6 +17,7 @@ SL.packRes = r => JSON.stringify(pack(r)); SL.unpackRes = t => unpack(JSON.parse
 
 /* a list of games as text plus one block of brain weights. L: [{ specs, sd, v }] */
 function describe(tr, L) {
+  if (tr.simId) { const ws = [], at = new Map(), items = L.map(g => [g.sd, g.who.map(q => { if (!q.w) return q.bot; if (!at.has(q.w)) { at.set(q.w, ws.length); ws.push(q.w); } return at.get(q.w); })]); return { text: JSON.stringify({ sim: tr.simId, opts: tr.opts, items, len: ws.map(w => w.length) }), ws }; }
   const ws = [], at = new Map(), pz = [], pat = new Map();
   const items = L.map(g => { const key = g.v || tr; if (!pat.has(key)) { pat.set(key, pz.length); pz.push(key.parText || (key.parText = JSON.stringify(Object.assign({}, key.pz, { mem: null, best: null, rates: null })))); }
     return [g.sd, pat.get(key), g.specs.map(q => { if (!at.has(q.w)) { at.set(q.w, ws.length); ws.push(q.w); } return [q.slot, at.get(q.w), q.role ?? null]; })]; });
@@ -25,12 +26,13 @@ function describe(tr, L) {
 const levels = new Map(); // helper side: levels it has already prepared
 const level = t => { let l = levels.get(t); if (!l) { if (levels.size > 24) levels.clear(); const pz = JSON.parse(t); levels.set(t, l = { pz, F: SL.fields(pz) }); } return l; };
 function play(job, i, w) {
+  if (job.sim) { const [sd, who] = job.items[i]; return SL.simPlay(job.sim, job.opts, who.map(q => typeof q === 'number' ? { w: w(q) } : { bot: q }), sd); }
   const [sd, p, sp] = job.items[i], l = level(job.pz[p]), W = new SL.World(l.pz, sp.map(([slot, k, role]) => ({ slot, w: w(k), role })), sd, l.F, job.ban); let n = 0;
   while (!W.done && n < 20000) { W.step(); n++; } return W.results;
 }
 
 /* ---- shared memory ---- */
-const HEAD = 16, MAXI = 4096, TEXT = 3 << 20, WTS = 96, WL = 2 * NW, AREA = 3 << 20; // a tag brain is two brains long
+const HEAD = 16, MAXI = 4096, TEXT = 3 << 20, WTS = 128, WL = 2 * NW, AREA = 3 << 20; // a tag brain is two brains long
 const lay = k => { const i32 = 4 * (HEAD + 2 * MAXI), text = i32, w = text + TEXT, res = w + WTS * WL * 4; return { text, w, res, size: res + k * AREA }; };
 SL.helperLoop = function (sab, me, k) { // never returns: sleeps until there's a new list
   const C = new Int32Array(sab), O = lay(k), B = new Uint8Array(sab), bw = (i, n) => new Float32Array(sab, O.w + i * WL * 4, n); let seq = 0;

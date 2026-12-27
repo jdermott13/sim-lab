@@ -1,0 +1,68 @@
+/* Sim Lab: more simulations on the same machinery (sims.js): Sumo, Signals and Trust. */
+(function (G) {
+'use strict';
+const SL = G.SL, DT = 1 / 10, TAU = Math.PI * 2;
+const think = (D, q, X) => { if (q.bot) return q.bot(q, X); SL.simNet(D, q.who.w, X, q.mem, q.out); return q.out; };
+const seat = (D, q, i) => ({ i, who: q, mem: q.w ? new Float64Array(D.HID) : null, out: new Float64Array(D.OUT), bot: q.bot ? D.bots[q.bot] : null, m: {} });
+
+/* ---------- Sumo: three on a shrinking ring. Last one standing wins ---------- */
+const SX = new Float64Array(20);
+class Sumo {
+  constructor(o, who, seed) { this.o = o; this.t = 0; this.T = 300; this.done = false; this.R = 6; const r = SL.mulberry(seed), a0 = r() * TAU; this.p = who.map((w, i) => { const a = a0 + i * TAU / who.length + (r() - .5) * .5; return Object.assign(seat(SL.SIMS.sumo, w, i), { x: Math.cos(a) * 3.4, y: Math.sin(a) * 3.4, vx: 0, vy: 0, px: 0, py: 0, dash: 0, out: new Float64Array(3), gone: 0, hit: null, st: { push: 0, dash: 0 } }); }); }
+  sense(q, X) {
+    const d = Math.hypot(q.x, q.y) || 1, ux = q.x / d, uy = q.y / d; let p = 0; // seen from the middle of the ring: "outward" and "sideways"
+    const put = (x, y, k) => { X[p++] = (x * ux + y * uy) * k; X[p++] = (-x * uy + y * ux) * k; };
+    X[p++] = d / this.R; X[p++] = (this.R - d) / 3; put(q.vx, q.vy, .3); X[p++] = q.dash > 0 ? q.dash / 25 : 0; X[p++] = this.R / 6;
+    const L = this.p.filter(b => b !== q && !b.gone).sort((a, b) => (a.x - q.x) ** 2 + (a.y - q.y) ** 2 - (b.x - q.x) ** 2 - (b.y - q.y) ** 2);
+    for (let i = 0; i < 2; i++) { const b = L[i]; if (!b) { for (let k = 0; k < 6; k++) X[p++] = 0; continue; } const dx = b.x - q.x, dy = b.y - q.y; X[p++] = 1; put(dx, dy, .25); put(b.vx, b.vy, .3); X[p++] = Math.hypot(b.x, b.y) / this.R; }
+    X[p++] = 1; X[p++] = L.length / 2; return [ux, uy];
+  }
+  step() {
+    if (this.done) return; const D = SL.SIMS.sumo; this.t++; if (this.t > 80) this.R = Math.max(.6, 6 - (this.t - 80) * .026);
+    for (const q of this.p) { q.px = q.x; q.py = q.y; if (q.gone) continue; const [ux, uy] = this.sense(q, SX); let o; if (q.hand) o = q.hand(q, ux, uy); else o = think(D, q, SX); let ax = o[0], ay = o[1]; const L = Math.hypot(ax, ay); if (L > 1) { ax /= L; ay /= L; } const fx = ax * ux - ay * uy, fy = ax * uy + ay * ux; q.vx += fx * 9 * DT; q.vy += fy * 9 * DT; if (q.dash > 0) q.dash--; if (o[2] > .4 && q.dash === 0) { q.dash = 25; q.vx += fx * 5; q.vy += fy * 5; q.st.dash++; } q.vx *= .86; q.vy *= .86; }
+    for (let s = 0; s < 2; s++) { for (const q of this.p) if (!q.gone) { q.x += q.vx * DT / 2; q.y += q.vy * DT / 2; } for (let i = 0; i < this.p.length; i++) for (let j = i + 1; j < this.p.length; j++) { const a = this.p[i], b = this.p[j]; if (a.gone || b.gone) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .01; if (d < 1.1) { const nx = dx / d, ny = dy / d, rv = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny, o = (1.1 - d) / 2; a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o; if (rv > 0) { const k = rv * 1.15 + .4; a.vx -= nx * k; a.vy -= ny * k; b.vx += nx * k; b.vy += ny * k; a.hit = [b.i, this.t]; b.hit = [a.i, this.t]; } } } }
+    for (const q of this.p) if (!q.gone && Math.hypot(q.x, q.y) > this.R + .25) { q.gone = this.t; if (q.hit && this.t - q.hit[1] < 25) this.p[q.hit[0]].st.push++; }
+    if (this.p.filter(q => !q.gone).length <= 1 || this.t >= this.T) this.done = true;
+  }
+  result() { const alive = this.p.filter(q => !q.gone).length, w = this.p.map(q => q.gone ? 0 : 1 / alive); if (!alive) { const m = Math.max(...this.p.map(q => q.gone)); this.p.forEach((q, i) => { w[i] = q.gone === m ? 1 / this.p.filter(z => z.gone === m).length : 0; }); } return { win: w, score: this.p.map((q, i) => w[i] + .25 * (q.gone ? q.gone / this.T : 1) + .15 * q.st.push), stats: this.p.map(q => ({ pushed: q.st.push, dashes: q.st.dash, lasted: (q.gone || this.t) / 10 })) }; }
+}
+const to = (X, k) => [X[k + 1] * 4, X[k + 2] * 4];
+SL.SIMS.sumo = { id: 'sumo', name: 'Sumo', IN: 20, HID: 12, OUT: 3, P: 24, K: 4, R: 60, seats: () => 3, opts: {}, make: (o, w, s) => new Sumo(o, w, s), botNames: { charger: 'Charger', edge: 'Middle holder', dodger: 'Dodger' }, bots: {
+  charger: (q, X) => { const [a, b] = to(X, 6), L = Math.hypot(a, b) || 1; return [a / L, b / L, X[0] < .7 && L < 2.5 ? 1 : 0]; },
+  edge: (q, X) => { const [a, b] = to(X, 6), L = Math.hypot(a, b) || 1; return X[0] > .35 ? [-1, 0, 0] : [a / L, b / L, L < 1.8 ? 1 : 0]; },
+  dodger: (q, X) => { const [a, b] = to(X, 6), L = Math.hypot(a, b) || 1; return X[0] > .6 ? [-1, .3, 0] : L < 2 ? [-a / L * .6 - .3, -b / L + .2, 0] : [-X[0], 0, 0]; } } };
+
+/* ---------- Signals: one can see the treasure but can't move; the others can move but can't see it ---------- */
+const PADS = 4, SYM = 4, GX = new Float64Array(17);
+class Signals {
+  constructor(o, who, seed) {
+    this.o = o; const r = SL.mulberry(seed), D = SL.SIMS.signals; this.t = 0; this.T = 100; this.done = false; this.lead = Math.floor(seed / PADS) % 3; this.goal = seed % PADS; this.said = -1; this.log = []; this.heard = [-1, -1];
+    this.pads = [[-4, -4], [4, -4], [4, 4], [-4, 4]]; this.p = who.map((w, i) => Object.assign(seat(D, w, i), { x: i === this.lead ? 0 : (r() - .5) * 2, y: i === this.lead ? -.1 : 2 + (r() - .5), px: 0, py: 0, vx: 0, vy: 0, on: 0 })); for (const q of this.p) { q.px = q.x; q.py = q.y; }
+  }
+  sense(q, X) { X.fill(0); const L = q.i === this.lead; X[0] = L ? 1 : -1; if (L) X[1 + this.goal] = 1; else if (!this.o.mute && this.said >= 0) X[5 + this.said] = 1; if (!L && !this.o.mute && this.heard[1] >= 0) X[9 + this.heard[1]] = .5; X[13] = q.x / 5; X[14] = q.y / 5; X[15] = this.t / this.T; X[16] = 1; }
+  step() {
+    if (this.done) return; const D = SL.SIMS.signals; this.t++;
+    for (const q of this.p) { q.px = q.x; q.py = q.y; if (this.t % 5 === 1) { if (q.hand) q.hand(q, this); else { this.sense(q, GX); SL.simNet(D, q.who.w, GX, q.mem, q.out); } if (q.i === this.lead) { let b = 0; for (let k = 1; k < SYM; k++) if (q.out[2 + k] > q.out[2 + b]) b = k; if (b !== this.said) { this.heard = [b, this.said]; } this.said = b; if (this.log.length < 40) this.log.push(b); } }
+      if (q.i === this.lead) continue; let vx = q.out[0], vy = q.out[1]; const L = Math.hypot(vx, vy); if (L > 1) { vx /= L; vy /= L; } q.x = Math.max(-5.5, Math.min(5.5, q.x + vx * 3 * DT)); q.y = Math.max(-5.5, Math.min(5.5, q.y + vy * 3 * DT)); const g = this.pads[this.goal]; if (Math.hypot(q.x - g[0], q.y - g[1]) < 1.3) q.on++; }
+    if (this.t >= this.T) this.done = true;
+  }
+  result() { const g = this.pads[this.goal], f = this.p.map(q => q.i === this.lead ? 0 : Math.hypot(q.x - g[0], q.y - g[1]) < 1.3 ? 1 : 0), n = f.reduce((a, b) => a + b, 0), near = this.p.reduce((a, q) => a + (q.i === this.lead ? 0 : Math.max(0, 1 - Math.hypot(q.x - g[0], q.y - g[1]) / 11)), 0) / 2, tm = this.p.reduce((a, q) => a + q.on, 0) / (2 * this.T); return { win: this.p.map(() => n / 2), score: this.p.map(() => n / 2 + .3 * near + .3 * tm), stats: this.p.map(q => ({ both: n === 2 ? 1 : 0 })), word: [this.lead, this.goal, this.log.length ? this.log[this.log.length - 1] : 0] }; }
+}
+SL.SIMS.signals = { id: 'signals', name: 'Signals', team: true, even: true, IN: 17, HID: 12, OUT: 6, P: 24, K: 12, R: 96, seats: () => 3, opts: {}, make: (o, w, s) => new Signals(o, w, s), bots: {} };
+
+/* ---------- Trust: share or keep, over and over, with a memory of who did what ---------- */
+const TX = new Float64Array(10);
+class Trust {
+  constructor(o, who, seed) { this.o = o; this.t = 0; this.done = false; const r = SL.mulberry(seed); this.T = 24 + Math.floor(r() * 12); this.rand = r; this.p = who.map((w, i) => Object.assign(seat(SL.SIMS.trust, w, i), { pts: 0, mems: who.map(() => new Float64Array(SL.SIMS.trust.HID)), last: who.map(() => 0), gave: 0, n: 0, first: who.map(() => 1) })); this.now = []; this.hist = []; }
+  step() {
+    if (this.done) return; const D = SL.SIMS.trust, n = this.p.length, C = [];
+    for (const q of this.p) { C.push([]); for (const b of this.p) { if (b === q) { C[q.i].push(0); continue; } const X = TX; X.fill(0); X[0] = q.last[b.i]; X[1] = b.last[q.i]; X[2] = b.n ? 2 * b.gave / b.n - 1 : 0; X[3] = (q.pts - b.pts) / (10 + this.t * 2); X[4] = q.n ? 2 * q.gave / q.n - 1 : 0; X[5] = this.t ? 0 : 1; X[6] = 1; const m = q.mem; let c; if (q.hand) c = q.hand(q, b, this); else if (q.bot) c = q.bot(q, X, b, this); else { q.mem = q.mems[b.i]; SL.simNet(D, q.who.w, X, q.mem, q.out); c = q.out[0] > 0 ? 1 : -1; q.mem = m; } if (this.o.slip && this.rand() < this.o.slip) c = -c; C[q.i].push(c); } }
+    this.now = C; for (const q of this.p) for (const b of this.p) if (b !== q) { const a = C[q.i][b.i], z = C[b.i][q.i]; q.pts += a > 0 ? (z > 0 ? 3 : 0) : z > 0 ? 5 : 1; }
+    for (const q of this.p) for (const b of this.p) if (b !== q) { q.last[b.i] = C[q.i][b.i]; q.n++; if (C[q.i][b.i] > 0) q.gave++; }
+    this.hist.push(C); if (++this.t >= this.T) this.done = true;
+  }
+  result() { const top = Math.max(...this.p.map(q => q.pts)), k = this.p.filter(q => q.pts === top).length, per = 1 / (this.T * (this.p.length - 1)); return { win: this.p.map(q => q.pts * per / 5), score: this.p.map(q => q.pts * per), stats: this.p.map(q => ({ shares: q.gave / Math.max(1, q.n), points: q.pts * per, top: q.pts === top ? 1 / k : 0 })) }; }
+}
+SL.SIMS.trust = { id: 'trust', name: 'Trust', IN: 10, HID: 6, OUT: 1, P: 24, K: 8, R: 60, seats: () => 3, opts: { slip: .04 }, make: (o, w, s) => new Trust(o, w, s), botNames: { mirror: 'Copycat', kind: 'Always shares', greedy: 'Always keeps', grudge: 'Holds a grudge', fair: 'Forgiving copycat' }, bots: {
+  mirror: (q, X) => X[5] ? 1 : X[1], kind: () => 1, greedy: () => -1, grudge: (q, X, b) => { if (X[1] < 0) q.m[b.i] = 1; return q.m[b.i] ? -1 : 1; }, fair: (q, X, b) => { const k = 'c' + b.i; q.m[k] = X[1] < 0 ? (q.m[k] || 0) + 1 : 0; return q.m[k] >= 2 ? -1 : 1; } } };
+})(typeof window !== 'undefined' ? window : globalThis);

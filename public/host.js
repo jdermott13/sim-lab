@@ -110,7 +110,9 @@ SL.host = function (post, slice, url) {
     kick();
   }
   function kick() { if (!loopOn && ((busy() && !away) || jobs.length)) { loopOn = true; setTimeout(loop, 0); } }
+  const xs = SL.simHost ? SL.simHost(post, () => par && par.kind === 'shared' ? par.p : null) : null;
   return function (m) {
+    if (m.cmd[0] === 'x' && xs) { xs(m); return; }
     if (m.cmd === 'cores') setCores(m.k);
     else if (m.cmd === 'start') {
       if (par && par.kind === 'post') par.p.drop(); away = false;

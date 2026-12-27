@@ -232,11 +232,11 @@ function drawGates(ctx, W, c, t) {
 /* enemies: arms out toward where they're going, flashing when hit, slower-looking when stunned */
 function drawFoes(ctx, W, c, f, ring) {
   for (const e of (W.foes || [])) {
-    const x = lerp(e.px, e.x, f) * c, y = lerp(e.py, e.y, f) * c, up = e.elev || 0, r = Math.max(SL.VB ? 4 : 0, c * .29) * (1 + .12 * up); if (e.vx || e.vy) e.face = Math.atan2(e.vy, e.vx); const g = e.face ?? 0, hot = W.t - e.hitT < 4;
+    const x = lerp(e.px, e.x, f) * c, y = lerp(e.py, e.y, f) * c, up = e.elev || 0, r = Math.max(SL.VB ? 4 : 0, c * (e.kind === 'big' ? .42 : e.kind === 'fast' ? .23 : .29)) * (1 + .12 * up); if (e.vx || e.vy) e.face = Math.atan2(e.vy, e.vx); const g = e.face ?? 0, hot = W.t - e.hitT < 4;
     ctx.fillStyle = 'rgba(0,8,20,.45)'; ctx.beginPath(); ctx.ellipse(x + up * c * .07, y + r * .2 + up * c * .1, r, r * .8, 0, 0, 7); ctx.fill();
     ctx.strokeStyle = hot ? '#fff' : FOE; ctx.lineWidth = Math.max(2.5, c * .11); ctx.lineCap = 'round';
     for (const s of [-1, 1]) { const ax = Math.cos(g + s * .75) * r * .8, ay = Math.sin(g + s * .75) * r * .8, sw = Math.sin((W.t + f) * .5 + e.id + s) * .12; ctx.beginPath(); ctx.moveTo(x + ax, y + ay); ctx.lineTo(x + ax + Math.cos(g + sw) * r * .9, y + ay + Math.sin(g + sw) * r * .9); ctx.stroke(); }
-    ctx.fillStyle = hot ? '#ffffff' : '#8d5bd6'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.strokeStyle = ring || BG; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = hot ? '#ffffff' : e.kind === 'big' ? '#5d3a9c' : e.kind === 'fast' ? '#c46be8' : '#8d5bd6'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.strokeStyle = ring || BG; ctx.lineWidth = 2; ctx.stroke();
     for (const s of [-1, 1]) { ctx.fillStyle = '#ffe45e'; ctx.beginPath(); ctx.arc(x + Math.cos(g + s * .5) * r * .55, y + Math.sin(g + s * .5) * r * .55, r * .17, 0, 7); ctx.fill(); }
     if (e.hp0 > 1) for (let k = 0; k < e.hp0; k++) { ctx.fillStyle = k < e.hp ? FOE : 'rgba(192,139,255,.25)'; ctx.fillRect(x + (k - e.hp0 / 2) * c * .18 + 1, y - r - c * .14, c * .14, Math.max(2, c * .08)); }
   }
@@ -251,6 +251,7 @@ function drawShops(ctx, W, c) {
     else {
       ctx.fillStyle = fresh ? 'rgba(255,255,255,.7)' : 'rgba(255,216,77,.14)'; ctx.fillRect(q.x * c + 2, q.y * c + 2, c - 4, c - 4); ctx.strokeStyle = COIN; ctx.lineWidth = 1.8; ctx.strokeRect(q.x * c + 2, q.y * c + 2, c - 4, c - 4);
       if (q.kind === 'ammo') { ctx.fillStyle = COIN; for (let k = -1; k < 2; k++) { const bx = x + k * c * .2; ctx.fillRect(bx - c * .06, y - c * .2, c * .12, c * .26); ctx.beginPath(); ctx.arc(bx, y - c * .2, c * .06, Math.PI, 0); ctx.fill(); } }
+      else if (q.kind === 'armor') { ctx.fillStyle = COIN; ctx.beginPath(); ctx.moveTo(x, y + c * .16); ctx.bezierCurveTo(x - c * .5, y - c * .1, x - c * .22, y - c * .42, x, y - c * .2); ctx.bezierCurveTo(x + c * .22, y - c * .42, x + c * .5, y - c * .1, x, y + c * .16); ctx.fill(); }
       else { ctx.fillStyle = COIN; ctx.fillRect(x - c * .32, y - c * .2, c * .64, c * .13); ctx.fillRect(x - c * .24, y - c * .1, c * .13, c * .2); ctx.fillRect(x + c * .02, y - c * .1, c * .08, c * .12); }
     }
     ctx.font = `600 ${Math.max(9, c * .3)}px "Chakra Petch", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#fff3c4'; ctx.fillText(String(q.cost), x, (q.y + 1) * c - 4); ctx.restore();
@@ -302,7 +303,7 @@ function hordeBar(ctx, W, c, text) {
   const V = vb(W, c); c = Math.min(c, 38); ctx.save(); ctx.translate(V.x, V.y); ctx.font = `600 ${Math.max(12, c * .42)}px "Chakra Petch", sans-serif`; ctx.textAlign = 'center'; const w = ctx.measureText(text).width + 16, h = Math.max(18, c * .62), x = V.w / 2;
   ctx.fillStyle = 'rgba(6,20,40,.72)'; ctx.fillRect(x - w / 2, 3, w, h); ctx.fillStyle = '#eaf4ff'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, 3 + h / 2 + 1); ctx.restore();
 }
-const roundTxt = W => { const H = W.horde; if (H.all && !H.won && H.round >= H.rounds && !H.left && !W.foes.length && W.agents.some(a => a.down)) return 'Get everyone up!'; if (H.hold) return H.won ? 'Held out!' : `Hold out: ${Math.ceil((W.T - W.t) / 15)}s · wave ${Math.max(1, H.round)} of ${H.rounds}`; return H.won ? `All ${H.rounds} rounds cleared` : !H.round ? 'Get ready' : !W.foes.length && !H.left ? `Round ${H.round} cleared` : `Round ${H.round} of ${H.rounds} · ${W.foes.length + H.left} left`; };
+const roundTxt = W => { const H = W.horde; if (H.all && !H.won && H.round >= H.rounds && !H.left && !W.foes.length && W.agents.some(a => a.down)) return 'Get everyone up!'; if (H.hold) return H.won ? 'Held out!' : `Hold out: ${Math.ceil((W.T - W.t) / 15)}s · wave ${Math.max(1, H.round)} of ${H.rounds}`; if (H.endless) return !H.round ? 'Get ready' : !W.foes.length && !H.left ? `Round ${H.round} cleared` : `Round ${H.round} · goal ${H.rounds} · ${W.foes.length + H.left} left`; return H.won ? `All ${H.rounds} rounds cleared` : !H.round ? 'Get ready' : !W.foes.length && !H.left ? `Round ${H.round} cleared` : `Round ${H.round} of ${H.rounds} · ${W.foes.length + H.left} left`; };
 /* bullets in the air and where they stopped */
 function drawShots(ctx, W, c, f, col) {
   if (!W.shots) return; ctx.save(); ctx.lineCap = 'round';
@@ -404,7 +405,7 @@ function drawAgent(ctx, a, c, f, opt) {
   }
   ctx.globalAlpha = 1;
   if (opt && opt.maxHp > 1 && !a.out) { // health: one segment per hit left
-    const n = opt.maxHp, gap = .16, seg = (Math.PI * 1.5) / n;
+    const n = opt.maxHp + (a.tough ? 2 : 0), gap = .16, seg = (Math.PI * 1.5) / n;
     ctx.lineWidth = 2.6; for (let k = 0; k < n; k++) { const s0 = Math.PI * .75 + k * seg; ctx.strokeStyle = k < a.hp ? (a.hp === 1 ? '#ff4d6d' : '#6effb4') : 'rgba(234,244,255,.22)'; ctx.beginPath(); ctx.arc(x, y, r + 4, s0 + gap / 2, s0 + seg - gap / 2); ctx.stroke(); }
   }
   if (a.keys && !a.out) { let k = 0; for (let ch = 1; ch <= 3; ch++) if (a.keys >> ch & 1) keyShape(ctx, x + r + c * .16, y - r * .4 + k++ * c * .2, c * .17, CH[ch]); }

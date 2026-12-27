@@ -1,0 +1,59 @@
+/* Sim Lab: Wild. No goals, no generations, no scores: creatures eat, breed with small changes, and die.
+   Three families start with random brains and middling bodies. What each becomes (grazers, hunters, fast, big) is up to natural selection. */
+(function (G) {
+'use strict';
+const SL = G.SL, W = 48, H = 60, IN = 14, HID = 7, OUT = 2, NB = IN * HID + HID * HID + HID + HID * OUT + OUT, DT = .2, CELL = 6, GW = W / CELL, GH = H / CELL, D = { IN, HID, OUT };
+const cl = (v, a, b) => v < a ? a : v > b ? b : v, wrap = (d, L) => d > L / 2 ? d - L : d < -L / 2 ? d + L : d;
+const X = new Float64Array(IN), O = new Float64Array(OUT);
+SL.ECO = { W, H, NB, MAX: 280 };
+SL.Eco = class {
+  constructor(o) {
+    o = o || {}; this.opts = Object.assign({ food: 1.6, mut: 1 }, o.opts); this.rand = SL.mulberry(o.seed || (Date.now() & 0x7fffffff)); this.t = o.t || 0; this.C = []; this.P = []; this.id = 1; this.hist = (o.hist || []).slice(); this.born = [0, 0, 0]; this.gone = (o.gone || [0, 0, 0]).slice(); this.bank = [[], [], []]; this.ev = [];
+    if (o.seeds) for (const q of o.seeds) this.add(q.f, Float32Array.from(q.w), q.b.slice(), q.g);
+    for (let f = 0; f < 3; f++) if (!this.C.some(c => c.f === f)) this.found(f, 26);
+    while (this.P.length < 170) this.sprout();
+  }
+  g() { let u = 0; while (!u) u = this.rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * this.rand()); }
+  found(f, n) { for (let i = 0; i < n; i++) { const B = this.bank[f]; if (B.length && this.rand() < .8) { const q = B[Math.floor(this.rand() * B.length)]; this.add(f, this.vary(q.w, 1.5), this.body(q.b, 1.5), q.g); } else { const w = new Float32Array(NB); for (let k = 0; k < NB; k++) w[k] = this.g() * .6; this.add(f, w, [cl(.35 + this.g() * .2, 0, 1), cl(1 + this.g() * .15, .6, 1.8), cl(1 + this.g() * .15, .5, 1.8)], 0); } } }
+  /* body: how much of a hunter it is (0 grazer … 1 hunter), its size, its top speed */
+  add(f, w, b, g, x, y, e) { this.born && this.born[f]++; this.C.push({ id: this.id++, f, w, b, g: g || 0, x: x ?? this.rand() * W, y: y ?? this.rand() * H, px: 0, py: 0, a: this.rand() * 6.28, v: 0, e: e || 60 * b[1], age: 0, mem: new Float64Array(HID), kids: 0, ate: 0, bite: 0 }); const c = this.C[this.C.length - 1]; c.px = c.x; c.py = c.y; return c; }
+  vary(w, k) { const c = Float32Array.from(w), s = .22 * this.opts.mut * (k || 1); for (let i = 0; i < NB; i++) if (this.rand() < .09) c[i] += this.g() * s; return c; }
+  body(b, k) { const s = .05 * this.opts.mut * (k || 1); return [cl(b[0] + this.g() * s, 0, 1), cl(b[1] + this.g() * s, .5, 2), cl(b[2] + this.g() * s, .4, 2)]; }
+  sprout() { // plants grow in clumps
+    const q = this.P.length && this.rand() < .72 ? this.P[Math.floor(this.rand() * this.P.length)] : null; this.P.push(q ? { x: (q.x + this.g() * 2.2 + W) % W, y: (q.y + this.g() * 2.2 + H) % H } : { x: this.rand() * W, y: this.rand() * H });
+  }
+  /* can a eat b? Hunters eat what's smaller than they are and not close family */
+  eats(a, b) { return a.b[0] > .45 && b.b[1] * (.75 + .5 * b.b[0]) < a.b[1] * (.7 + .75 * a.b[0]) && !(a.f === b.f && Math.abs(a.b[0] - b.b[0]) < .3); }
+  step() {
+    this.t++; const C = this.C, P = this.P, grid = new Array(GW * GH), pg = new Array(GW * GH), at = (x, y) => Math.floor(y / CELL) * GW + Math.floor(x / CELL);
+    for (const c of C) { const i = at(c.x, c.y); (grid[i] || (grid[i] = [])).push(c); } for (const p of P) { const i = at(p.x, p.y); (pg[i] || (pg[i] = [])).push(p); }
+    const born = [];
+    for (const c of C) {
+      if (c.e <= 0) continue; c.px = c.x; c.py = c.y; c.age++; if (c.bite > 0) c.bite--;
+      const cx = Math.floor(c.x / CELL), cy = Math.floor(c.y / CELL), herb = c.b[0] < .7; let p1 = null, pd = 36, q1 = null, qd = 49, h1 = null, hd = 49, kin = 0;
+      for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const g = ((cy + j + GH) % GH) * GW + (cx + i + GW) % GW;
+        if (herb && pg[g]) for (const p of pg[g]) { const dx = wrap(p.x - c.x, W), dy = wrap(p.y - c.y, H), d = dx * dx + dy * dy; if (d < pd && !p.x0) { pd = d; p1 = p; } }
+        if (grid[g]) for (const b of grid[g]) if (b !== c && b.e > 0) { const dx = wrap(b.x - c.x, W), dy = wrap(b.y - c.y, H), d = dx * dx + dy * dy; if (d < qd && this.eats(c, b)) { qd = d; q1 = b; } if (d < hd && this.eats(b, c)) { hd = d; h1 = b; } if (b.f === c.f && d < 16) kin++; } }
+      if ((this.t + c.id) % 2 === 0) {
+        const ca = Math.cos(c.a), sa = Math.sin(c.a); let k = 0; for (const [u, d, R] of [[p1, pd, 6], [q1, qd, 7], [h1, hd, 7]]) { if (u) { const L = Math.sqrt(d) || .01, dx = wrap(u.x - c.x, W) / L, dy = wrap(u.y - c.y, H) / L; X[k++] = 1 - L / R; X[k++] = dx * ca + dy * sa; X[k++] = -dx * sa + dy * ca; } else { X[k++] = 0; X[k++] = 0; X[k++] = 0; } }
+        X[k++] = Math.min(2, c.e / (60 * c.b[1])) - .5; X[k++] = c.v; X[k++] = Math.min(1, kin / 6); X[k++] = c.b[0] * 2 - 1; X[k++] = 1; SL.simNet(D, c.w, X, c.mem, O); c.o0 = O[0]; c.o1 = O[1];
+      }
+      c.a += (c.o0 || 0) * 3 * DT; c.v = Math.max(0, .5 + .5 * (c.o1 || 0)); const s = c.v * c.b[2] * 3.2 * DT / (.6 + .4 * c.b[1]); c.x = (c.x + Math.cos(c.a) * s + W) % W; c.y = (c.y + Math.sin(c.a) * s + H) % H;
+      c.e -= DT * (1.1 * c.b[1] ** .75 + 1.5 * c.b[1] * (c.v * c.b[2]) ** 2 * .6 + .25 * c.b[2]); if (c.age > 2600) c.e -= .05 * DT * (c.age - 2600) / 100; if (c.age > 4500) c.e = 0;
+      if (p1 && c.e > 0) { const dx = wrap(p1.x - c.x, W), dy = wrap(p1.y - c.y, H), r = .45 + .35 * c.b[1]; if (dx * dx + dy * dy < r * r) { p1.x0 = 1; c.e += 20 * (1 - c.b[0]) ** .8; c.ate++; } }
+      if (q1 && c.e > 0 && !c.bite) { const dx = wrap(q1.x - c.x, W), dy = wrap(q1.y - c.y, H), r = .4 + .4 * (c.b[1] + q1.b[1]) / 2; if (dx * dx + dy * dy < r * r && q1.e > 0) { c.e += (25 * q1.b[1] + .5 * q1.e) * c.b[0]; q1.e = 0; q1.eaten = 1; c.ate++; c.bite = 6; this.ev.push([c.x, c.y, this.t]); } }
+      const cap = 130 * c.b[1]; if (c.e > cap && C.length + born.length < SL.ECO.MAX && c.age > 60) { c.e *= .5; c.kids++; born.push([c, c.e * .9]); }
+      if (c.e > cap * 1.4) c.e = cap * 1.4;
+    }
+    for (const [m, e] of born) { m.e -= 0; const k = this.add(m.f, this.vary(m.w), this.body(m.b), m.g + 1, (m.x + this.g() * .5 + W) % W, (m.y + this.g() * .5 + H) % H, e); if (this.rand() < .05) { const B = this.bank[m.f]; B.push({ w: m.w, b: m.b, g: m.g }); if (B.length > 20) B.shift(); } k.a = m.a + 3; }
+    if (C.some(c => c.e <= 0)) this.C = this.C.filter(c => c.e > 0); if (P.some(p => p.x0)) this.P = P.filter(p => !p.x0);
+    for (let k = this.opts.food * 1.5; k > 0 && this.P.length < 420; k--) if (this.rand() < k) this.sprout(); if (this.ev.length > 30) this.ev.splice(0, 15);
+    if (this.t % 25 === 0) { const n = [0, 0, 0]; for (const c of this.C) n[c.f]++; for (let f = 0; f < 3; f++) if (n[f] && n[f] < 12 && this.bank[f].length > 1) { const q = this.bank[f][Math.floor(this.rand() * this.bank[f].length)]; this.add(f, this.vary(q.w), this.body(q.b), q.g); } } /* a family that gets rare gets a newcomer now and then, so it isn't wiped out by one bad minute */
+    if (this.t % 150 === 0) for (let f = 0; f < 3; f++) if (!this.C.some(c => c.f === f)) { this.gone[f]++; this.found(f, 14); } // a family that dies out gets another chance, from its stored young
+    if (this.t % 300 === 0) { this.hist.push(this.census()); if (this.hist.length > 240) this.hist = this.hist.filter((_, i) => i % 2 === 0 || i > this.hist.length - 40); }
+  }
+  census() { const o = { t: this.t, n: [0, 0, 0], d: [0, 0, 0], z: [0, 0, 0], v: [0, 0, 0], g: [0, 0, 0], p: this.P.length, h: 0 }; for (const c of this.C) { o.n[c.f]++; o.d[c.f] += c.b[0]; o.z[c.f] += c.b[1]; o.v[c.f] += c.b[2]; o.g[c.f] = Math.max(o.g[c.f], c.g); if (c.b[0] > .45 && c.b[0] >= .5) o.h++; } for (let f = 0; f < 3; f++) for (const k of 'dzv') o[k][f] = o.n[f] ? +(o[k][f] / o.n[f]).toFixed(2) : 0; return o; }
+  /* enough of each family to pick up from later */
+  save() { const S = []; for (let f = 0; f < 3; f++) { const L = this.C.filter(c => c.f === f), n = Math.min(26, L.length); for (let i = 0; i < n; i++) { const c = L[Math.floor(i * L.length / n)]; S.push({ f, w: c.w, b: c.b.map(x => +x.toFixed(3)), g: c.g }); } } return { t: this.t, gone: this.gone, hist: this.hist, seeds: S }; }
+};
+})(typeof window !== 'undefined' ? window : globalThis);

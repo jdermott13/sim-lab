@@ -260,7 +260,7 @@ class World {
     this.barAt = new Uint8Array(n); this.bars = (pz.bars || []).map((q, k) => { this.barAt[q.y * w + q.x] = k + 1; return { x: q.x, y: q.y, i: q.y * w + q.x, max: q.n || 4, n: q.n || 4, hit: 0, at: -99 }; });
     // the horde: enemies come out of the gates in rounds and chase whoever is nearest
     const hd = Object.assign({}, SL.HORDE, pz.horde); this.foes = []; this.gates = (pz.gates || []).map(q => ({ x: q.x + .5, y: q.y + .5 }));
-    this.horde = pz.goal === 'horde' ? { rounds: hd.rounds, first: hd.first, more: hd.more, hp: hd.hp, sp: 1.5 * hd.sp, round: 0, left: 0, wait: 30, next: 0, kills: 0, total: SL.hordeSize(hd), won: false, id: 0, all: !!hd.all && SL.effectiveMode(pz) !== 'race', hold: hd.win === 'hold', refill: hd.refill !== false } : null;
+    this.horde = pz.goal === 'horde' ? { rounds: hd.rounds, first: hd.first, more: hd.more, hp: hd.hp, sp: 1.5 * hd.sp, round: 0, left: 0, wait: 30, next: 0, kills: 0, total: SL.hordeSize(hd), won: false, id: 0, all: !!hd.all && SL.effectiveMode(pz) !== 'race', hold: hd.win === 'hold', endless: hd.win === 'endless', kinds: !!hd.kinds, refill: hd.refill !== false } : null;
     this.special = new Float32Array(n);
     for (const b of (pz.belts || [])) this.special[b.y * w + b.x] = -0.5;
     for (const i of (pz.mud || [])) this.special[i] = -1;
@@ -316,7 +316,7 @@ class World {
   shotH(cx, cy) { return this.bars.length && cx >= 0 && cy >= 0 && cx < this.w && cy < this.h && this.barAt[cy * this.w + cx] ? 0 : this.tileH(cx, cy); }
   /* ----- points and buying: one purse for the whole team ----- */
   earn(n) { this.pts += n; this.earned += n; }
-  wants(a, q) { return q.kind === 'door' ? !q.open : q.kind === 'gun' ? !a.big : a.mag < a.cap || (a.spare >= 0 && a.spare < this.gun.spare); }
+  wants(a, q) { return q.kind === 'door' ? !q.open : q.kind === 'gun' ? !a.big : q.kind === 'armor' ? !a.tough : a.mag < a.cap || (a.spare >= 0 && a.spare < this.gun.spare); }
   /* the spot an AI could buy from right now: in reach, useful to it, and there are enough points */
   counter(a) {
     if (!this.shops.length || this.ban.shopper || a.down || a.held) return null; let b = null, bd = 1.35;
@@ -329,6 +329,7 @@ class World {
       a.buy = 0; a.paid = true; this.pts -= q.cost; this.spent += q.cost; q.at = this.t; a.st.buys = (a.st.buys || 0) + 1; a.st['buy_' + q.kind] = (a.st['buy_' + q.kind] || 0) + 1; a.st.ev.shopper = 1; if (q.kind === 'gun') a.st.ev.saver = 1;
       if (q.kind === 'ammo') { a.mag = a.cap; if (a.spare >= 0) a.spare = Math.max(a.spare, this.gun.spare); a.relT = 0; }
       else if (q.kind === 'gun') { a.big = true; a.cap = this.gun.mag * 2; a.mag = a.cap; if (a.spare >= 0) a.spare = Math.max(a.spare, this.gun.spare); a.relT = 0; }
+      else if (q.kind === 'armor') { a.tough = true; a.hp = this.maxHp + 2; }
       else { const Q = [q]; q.open = true; while (Q.length) { const c = Q.pop(); this.base[c.i] = this.hgt[c.i] = 0; for (const o of this.shops) if (o.kind === 'door' && !o.open && Math.abs(o.x - c.x) + Math.abs(o.y - c.y) === 1) { o.open = true; Q.push(o); } } } // doors side by side open together
     }
   }
@@ -458,7 +459,7 @@ class World {
   }
   foeH(x, y) { const t = this.tileH(Math.floor(x), Math.floor(y)); if (t) return t; for (const o of this.objs) if (!o.gone && Math.abs(x - o.x) <= o.hs && Math.abs(y - o.y) <= o.hs) return 1; return 0; }
   hitFoe(e, b) {
-    const a = this.agents[b.by], H = this.horde; const dmg = Math.min(e.hp, b.dmg || 1); e.hp -= dmg; this.earn(10 * dmg); e.hitT = this.t; e.stun = Math.max(e.stun, 3); a.st.hitsT = (a.st.hitsT || 0) + 1;
+    const a = this.agents[b.by], H = this.horde; const dmg = Math.min(e.hp, b.dmg || 1); e.hp -= dmg; this.earn(10 * dmg); e.hitT = this.t; if (e.kind !== 'big') e.stun = Math.max(e.stun, 3); a.st.hitsT = (a.st.hitsT || 0) + 1;
     if (Math.hypot(b.x - b.x0, b.y - b.y0) >= 5) a.st.ev.deadEye = 1; if (b.run && (a.st.runHits = (a.st.runHits || 0) + 1) >= 3) a.st.ev.runGun = 1;
     if (e.hp <= 0) { this.earn(50); H.kills++; a.st.downed = (a.st.downed || 0) + 1; if (b.back && (a.st.backKills = (a.st.backKills || 0) + 1) >= 5) a.st.ev.kiter = 1; }
   }
@@ -472,16 +473,18 @@ class World {
       if (this.t >= this.T - 1 && (H.all ? this.agents.every(a => !a.out && !a.down) : this.agents.some(a => !a.out && !a.down))) { H.won = true; H.cleared = H.rounds; }
     } else if (H.left === 0 && !this.foes.length) {
       if (H.round > 0 && !H.resting) { // round cleared: everyone standing heals one hit and gets their spare bullets back
-        H.resting = true; H.cleared = H.round; if (H.round >= H.rounds) { if (!H.all) H.won = true; return; }
-        H.wait = 45; for (const a of this.agents) if (!a.out && !a.down) { a.hp = Math.min(this.maxHp, a.hp + 1); if (this.gun && a.spare >= 0 && H.refill) a.spare = Math.max(a.spare, this.gun.spare); }
+        H.resting = true; H.cleared = H.round; if (H.endless) { if (H.round >= H.rounds && H.madeT == null) H.madeT = this.t; } else if (H.round >= H.rounds) { if (!H.all) H.won = true; return; }
+        H.wait = 45; for (const a of this.agents) if (!a.out && !a.down) { a.hp = Math.min(this.maxHp + (a.tough ? 2 : 0), a.hp + 1); if (this.gun && a.spare >= 0 && H.refill) a.spare = Math.max(a.spare, this.gun.spare); }
       }
-      if (H.round >= H.rounds && H.round > 0) { if (this.agents.every(a => !a.out && !a.down)) H.won = true; return; } // everyone has to make it: the last one still needs helping up
+      if (!H.endless && H.round >= H.rounds && H.round > 0) { if (this.agents.every(a => !a.out && !a.down)) H.won = true; return; } // everyone has to make it: the last one still needs helping up
       if (H.wait-- > 0) return;
       H.round++; H.resting = false; H.left = H.first + (H.round - 1) * H.more; H.next = 0;
     }
     if (H.left > 0 && H.next-- <= 0 && this.foes.length < 14 && this.gates.length) {
       const g = this.gates[Math.floor(this.rand() * this.gates.length)], q = this.rand() * 6.283; H.next = 9; H.left--;
       this.foes.push({ id: H.id++, x: g.x + Math.cos(q) * .2, y: g.y + Math.sin(q) * .2, px: g.x, py: g.y, vx: 0, vy: 0, hp: H.hp, hp0: H.hp, sp: H.sp * (1 + .08 * (H.round - 1)) * (.9 + .2 * this.rand()), stun: 6, hitT: -99, born: this.t });
+      const e = this.foes[this.foes.length - 1]; if (H.endless) e.hp = e.hp0 = H.hp + Math.floor((H.round - 1) / 5); // every fifth round they get tougher
+      if (H.kinds) { const u = this.rand(), k = Math.min(10, H.round); if (H.round > 1 && u < .2 + .02 * k) { e.kind = 'fast'; e.sp *= 1.6; } else if (H.round > 2 && u > .9 - .015 * k) { e.kind = 'big'; e.sp *= .65; e.hp = e.hp0 = e.hp * 3; } }
     }
     if (this.t % 5 === 0 || !this.foeD) this.foeField();
     const w = this.w, h = this.h, free = (x, y) => x > .2 && y > .2 && x < w - .2 && y < h - .2 && this.tileH(Math.floor(x), Math.floor(y)) < 3 && !this.overHole(x, y);
@@ -501,7 +504,7 @@ class World {
       for (const q of this.foes) if (q !== e) { const dx = e.x - q.x, dy = e.y - q.y, d = Math.hypot(dx, dy); if (d < .5 && d > 1e-4) { const p = (.5 - d) / 2 / d, nx = e.x + dx * p, ny = e.y + dy * p; if (free(nx, ny)) { e.x = nx; e.y = ny; } } }
       e.vx = (e.x - e.px) / DT; e.vy = (e.y - e.py) / DT;
       for (const a of this.agents) if (!a.out && !a.down && a.inv <= 0 && Math.abs(a.elev - lv) <= 1 && (a.x - e.x) ** 2 + (a.y - e.y) ** 2 < .42) {
-        a.st.hits = (a.st.hits || 0) + 1; a.hp--; e.stun = 12; // it stops a moment after a hit
+        a.st.hits = (a.st.hits || 0) + 1; a.hp -= e.kind === 'big' ? 2 : 1; e.stun = 12; // it stops a moment after a hit
         if (a.hp > 0) a.inv = 22; else this.drop(a, 'mauled'); break;
       }
     }
@@ -1181,7 +1184,7 @@ class World {
     if (g === 'deliver') { if (this.delivered() >= this.need()) return 1; return Math.max(0, 1 - this.cargoSum() / Math.max(1, this.cargoStart)); }
     if (g === 'collect') { const K = this.coins.length || 1; return (this.mode === 'shared' ? this.coins.filter(c => c.taken >= 0).length : a.coins) / K; }
     if (g === 'shoot') return this.targets.filter(q => q.hp <= 0).length / (this.targets.length || 1);
-    if (g === 'horde') return this.horde.won ? 1 : Math.min(.99, this.horde.hold ? this.t / this.T : this.horde.kills / this.horde.total);
+    if (g === 'horde') return this.horde.won ? 1 : Math.min(.99, this.horde.hold ? this.t / this.T : this.horde.endless ? (this.horde.cleared || 0) / this.horde.rounds : this.horde.kills / this.horde.total);
     return null;
   }
   /* doors open and shut; without any, plates and levers still switch their letters (see stepChannel) */
@@ -1439,10 +1442,10 @@ class World {
       } else if (g === 'horde') {
         // pays for enemies brought down, rounds cleared and staying on your feet; clearing the last round pays most
         const H = this.horde, alive = this.revive ? st.stand || 0 : a.out ? a.outT : t, shared = this.mode !== 'race', flat = a.out || a.down;
-        success = H.won && (shared || !a.out);
-        base = 60 * (st.downed || 0) + 15 * (st.hitsT || 0) + (shared ? 25 * H.kills : 0) + 150 * (H.cleared || 0) + 10 * alive * DT + (success ? 1000 + 200 * (1 - t / T) : 0) + (flat ? 0 : 200 + 150 * a.hp / this.maxHp);
-        if (H.hold) base = 25 * alive * DT + (shared ? 25 * t * DT : 0) + 15 * (st.downed || 0) + 5 * (st.hitsT || 0) + (success ? 1000 : 0) + (flat ? 0 : 200 + 150 * a.hp / this.maxHp); // staying alive is what counts
-        score = success ? 100 : Math.min(99, H.hold ? 100 * (shared ? t : alive) / T : 100 * H.kills / H.total);
+        success = H.endless ? (H.cleared || 0) >= H.rounds : H.won && (shared || !a.out); const life = 200 + 150 * Math.min(1, a.hp / this.maxHp);
+        base = 60 * (st.downed || 0) + 15 * (st.hitsT || 0) + (shared ? 25 * H.kills : 0) + 150 * (H.cleared || 0) + 10 * alive * DT + (success ? 1000 + (H.endless ? 0 : 200 * (1 - t / T)) : 0) + (flat ? 0 : life);
+        if (H.hold) base = 25 * alive * DT + (shared ? 25 * t * DT : 0) + 15 * (st.downed || 0) + 5 * (st.hitsT || 0) + (success ? 1000 : 0) + (flat ? 0 : life); // staying alive is what counts
+        score = success ? 100 : Math.min(99, H.hold ? 100 * (shared ? t : alive) / T : H.endless ? 100 * (H.cleared || 0) / H.rounds : 100 * H.kills / H.total);
       } else if (g === 'shoot') {
         // like coins: pays for targets brought down (and for hits on tough ones), then for doing it fast
         const K = this.targets.length || 1, team = this.targets.filter(q => q.hp <= 0).length, mine = st.downed || 0, fin = this.aimPot(a), part = this.targets.reduce((n, q) => n + (q.hp > 0 ? 1 - q.hp / q.hp0 : 0), 0);
@@ -1488,8 +1491,8 @@ class World {
       if (success && !adv && (st.strafe || 0) >= 0.4 * (a.reached >= 0 ? a.reached : t)) st.ev.strafeRunner = 1;
       const late = Math.hypot(a.x - st.p6x, a.y - st.p6y);
       res.push({
-        slot: a.slot, role: a.role, success, base, score: Math.round(score), out: !!a.out, zapped: a.why === 'zapped', tagged: a.why === 'tagged', why: a.why, ex: +a.x.toFixed(2), ey: +a.y.toFixed(2), outT: a.outT, hp: a.hp, hits: st.hits || 0, levers: st.levers || 0, gotKeys: st.gotKeys || 0, teles: st.teles || 0, pings: st.pings || null, shots: st.shots || 0, bulls: st.hitsT || 0, downed: st.downed || 0, boards: st.boards || 0, falls: st.falls || 0, revs: st.revs || 0, buys: st.buys || 0, bAmmo: st.buy_ammo || 0, bGun: st.buy_gun || 0, bDoor: st.buy_door || 0, earned: this.earned, flat: !!a.down, round: this.horde ? this.horde.cleared || 0 : 0, reloads: st.reloads || 0,
-        time: t, T, late, path: st.path, blocked: st.blocked, blockH: st.blockH, alive: a.role && a.role !== 'seeker' ? (a.out ? a.outT : t) : null, itTime: g === 'tag' ? st.itT : null, seenT: st.seen,
+        slot: a.slot, role: a.role, success, base, score: Math.round(score), out: !!a.out, zapped: a.why === 'zapped', tagged: a.why === 'tagged', why: a.why, ex: +a.x.toFixed(2), ey: +a.y.toFixed(2), outT: a.outT, hp: a.hp, hits: st.hits || 0, levers: st.levers || 0, gotKeys: st.gotKeys || 0, teles: st.teles || 0, pings: st.pings || null, shots: st.shots || 0, bulls: st.hitsT || 0, downed: st.downed || 0, boards: st.boards || 0, falls: st.falls || 0, revs: st.revs || 0, buys: st.buys || 0, bAmmo: st.buy_ammo || 0, bGun: st.buy_gun || 0, bDoor: st.buy_door || 0, bArmor: st.buy_armor || 0, earned: this.earned, flat: !!a.down, round: this.horde ? this.horde.cleared || 0 : 0, reloads: st.reloads || 0,
+        time: success && this.horde && this.horde.madeT || t, T, late, path: st.path, blocked: st.blocked, blockH: st.blockH, alive: a.role && a.role !== 'seeker' ? (a.out ? a.outT : t) : null, itTime: g === 'tag' ? st.itT : null, seenT: st.seen,
         tools: { hold: st.hold, jumps: st.jumps, builds: st.builds, throws: st.throws, push: st.push, sprint: st.sprint },
         maxElev: st.maxElev, ev: Object.keys(st.ev), legs: st.legs.slice(),
         pts: st.pts || [], legSprint: st.legSprint, legBlock: st.legBlock, legObj: st.legObj, idle: st.idle, grabs: st.grabs, carry: st.carry,
@@ -1523,7 +1526,7 @@ SL.MODES = { race: 'Race', shared: 'Shared arena', teams: 'Teams' };
 
 /* the horde's settings: rounds to clear, enemies in round 1, extra each round, hits each takes, speed (× 1.5 cells/s, 8% faster every round) */
 SL.MEND = 30; // ticks to put one board back: 2 seconds
-SL.SHOP = { ammo: 250, gun: 500, door: 500 }; // usual prices
+SL.SHOP = { ammo: 250, gun: 500, armor: 500, door: 500 }; // usual prices
 SL.DOWN_T = 225; // 15 seconds on the ground before it's over
 SL.HORDE = { rounds: 3, first: 3, more: 2, hp: 1, sp: 1 };
 SL.hordeSize = h => { const q = Object.assign({}, SL.HORDE, h); return q.rounds * q.first + q.more * q.rounds * (q.rounds - 1) / 2; };
@@ -1769,7 +1772,7 @@ SL.validate = function (pz) {
   if (pz.goal === 'horde') {
     const H = Object.assign({}, SL.HORDE, pz.horde), g = pz.gun || {}, last = (H.first + (H.rounds - 1) * H.more) * H.hp, have = g.spare === -1 ? Infinity : ((g.mag || 6) + (g.spare == null ? 18 : g.spare)) * (SL.effectiveMode(pz) === 'race' ? 1 : 3), G0 = pz.gates || [];
     if (!G0.length) issues.push('Add at least one enemy gate.'); if (!pz.tools.shoot) issues.push('Turn on Shoot in the tools, or nobody can fight back.');
-    const SP = pz.shops || [], team = SL.effectiveMode(pz) === 'race' ? 1 : 3, all = SL.hordeSize(H) * H.hp;
+    const SP = pz.shops || [], team = SL.effectiveMode(pz) === 'race' ? 1 : 3, all = Math.round(SL.hordeSize(H) * H.hp * (H.kinds ? 1.3 : 1));
     if (H.refill === false && H.win !== 'hold' && g.spare !== -1) { if (all > have && !SP.some(q => (q.kind || 'ammo') === 'ammo')) issues.push(`Not enough bullets: the horde takes ${all} hits, there are only ${have} bullets, and there's nowhere to buy more.`); }
     else if (last > have && H.win !== 'hold') issues.push(`Not enough bullets: the last round takes ${last} hits and there are only ${have} bullets a round.`);
     if (G0.length && pz.spawns.filter(Boolean).some(s => G0.some(q => Math.hypot(q.x - s.x, q.y - s.y) < 3))) issues.push('An enemy gate is too close to a start point. Leave at least 3 cells.');

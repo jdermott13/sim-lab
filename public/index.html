@@ -71,8 +71,8 @@ canvas{display:block;touch-action:none}
 <main id="home" class="wrap"></main>
 
 <style>
-#build .stage,#train .stage{display:flex;justify-content:center;margin:10px 0}
-#build .stage canvas,#train .stage canvas{border:1.5px solid rgba(143,208,255,.55);border-radius:6px}
+#build .stage,#train .stage,#sim .stage{display:flex;justify-content:center;margin:10px 0}
+#build .stage canvas,#train .stage canvas,#sim .stage canvas{border:1.5px solid rgba(143,208,255,.55);border-radius:6px}
 .tray{display:flex;gap:6px;padding:4px 0 8px}
 .tool{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:6px 4px;font-size:12px;font-weight:500;line-height:1.1;border-radius:10px}
 .tool.on{background:var(--bg3);border-color:var(--ink);color:var(--ink)}
@@ -129,6 +129,7 @@ canvas{display:block;touch-action:none}
 #chart{width:100%;height:220px}
 </style>
 <main id="train" class="wrap hide"></main>
+<main id="sim" class="wrap hide"></main>
 
 <style>
 .toast{background:var(--bg);border:2px solid var(--c);border-radius:var(--r);padding:10px 12px;display:flex;gap:10px;align-items:center;margin:6px 0;animation:drop .35s ease-out}
@@ -166,11 +167,18 @@ canvas{display:block;touch-action:none}
 <script src="evo.js"></script>
 <script src="puzzles.js"></script>
 <script src="par.js"></script>
+<script src="sims.js"></script>
+<script src="kingdom.js"></script>
+<script src="wild.js"></script>
+<script src="eco.js"></script>
+<script src="simhost.js"></script>
 <script src="host.js"></script>
 <script src="render.js"></script>
 <script src="tools.js"></script>
 <script src="recap.js"></script>
 <script src="move.js"></script>
+<script src="simui.js"></script>
+<script src="plan.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

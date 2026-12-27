@@ -1,5 +1,5 @@
 /* Sim Lab: background thread. Trains and runs tests so the screen stays smooth; started as a helper, it plays games for the trainer (par.js). */
-importScripts('engine.js', 'evo.js', 'par.js', 'host.js');
+importScripts('engine.js', 'evo.js', 'par.js', 'sims.js', 'kingdom.js', 'wild.js', 'eco.js', 'simhost.js', 'host.js');
 {
   let h = null;
   self.onmessage = e => {

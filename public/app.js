@@ -153,9 +153,9 @@ function migrateRange() {
     if (h && n && h.horde && h.horde.rounds === 3 && h.horde.first === 4 && h.horde.more === 2 && h.gun && h.gun.mag === 5 && h.gun.spare === 0 && h.time === 75) { h.horde = n.horde; h.gun = n.gun; h.time = n.time; h.blurb = n.blurb; persist('pz', h); }
     S.meta.bars2 = true; persist('meta');
   }
-  const want = [!S.meta.range1 && 'shoot', !S.meta.horde1 && 'horde', !S.meta.boards1 && 'boards', !S.meta.rescue1 && 'rescue', !S.meta.shop1 && 'shop', !S.meta.house1 && 'house'].filter(Boolean); if (!want.length) return;
-  for (const p of SL.starterPuzzles()) if (want.includes(p.shops.some(q => q.kind === 'door') ? 'house' : p.shops.length ? 'shop' : p.horde && p.horde.all && p.goal === 'horde' ? 'rescue' : p.bars.length ? 'boards' : p.goal) && !S.puzzles.some(q => q.id === p.id)) { S.puzzles.push(p); if (S.meta.pzOrder) S.meta.pzOrder.push(p.id); persist('pz', p); }
-  S.meta.range1 = S.meta.horde1 = S.meta.boards1 = S.meta.rescue1 = S.meta.shop1 = S.meta.house1 = true; persist('meta');
+  const want = [!S.meta.range1 && 'shoot', !S.meta.horde1 && 'horde', !S.meta.boards1 && 'boards', !S.meta.rescue1 && 'rescue', !S.meta.shop1 && 'shop', !S.meta.house1 && 'house', !S.meta.final1 && 'final'].filter(Boolean); if (!want.length) return;
+  for (const p of SL.starterPuzzles()) if (want.includes(p.horde && (p.horde.kinds || p.horde.win === 'endless') ? 'final' : p.shops.some(q => q.kind === 'door') ? 'house' : p.shops.length ? 'shop' : p.horde && p.horde.all && p.goal === 'horde' ? 'rescue' : p.bars.length ? 'boards' : p.goal) && !S.puzzles.some(q => q.id === p.id)) { S.puzzles.push(p); if (S.meta.pzOrder) S.meta.pzOrder.push(p.id); persist('pz', p); }
+  S.meta.range1 = S.meta.horde1 = S.meta.boards1 = S.meta.rescue1 = S.meta.shop1 = S.meta.house1 = S.meta.final1 = true; persist('meta');
 }
 function markReady() {
   if (S.ready) return;
@@ -201,6 +201,7 @@ async function connectDb() {
           const v = doc.data(); if (!v) continue;
           if (v.type === 'pz') pz.push(unpack(clone(v.data), more));
           else if (v.type === 'backups') S.backups = clone(v.data.list || []);
+          else if (v.type === 'sim') (S.sims = S.sims || {})[v.data.id] = clone(v.data);
           else if (v.type === 'score') S.score = clone(v.data.runs || []);
           else if (v.type === 'crew') crew[v.data.slot] = deCrew(clone(v.data));
           else if (v.type === 'meta') meta = clone(v.data);
@@ -251,9 +252,10 @@ function boot() {
 function setView(v, pid) {
   if (S.view === 'train' && v !== 'train') { S.play = null; const t = S.trainer, on = t && !t.finished && !t.waiting && !S.tv.paused; commitCareer(!on); } // a running session keeps training while you're elsewhere in the app
   S.view = v; if (pid !== undefined) S.pid = pid;
-  for (const id of ['home', 'build', 'train']) $('#' + id).classList.toggle('hide', id !== v);
+  if (S.view !== 'sim') sims.leave();
+  for (const id of ['home', 'build', 'train', 'sim']) $('#' + id).classList.toggle('hide', id !== v);
   window.scrollTo(0, 0);
-  if (v === 'home') renderHome(); else if (v === 'build') renderBuild(); else renderTrain();
+  if (v === 'home') renderHome(); else if (v === 'build') renderBuild(); else if (v === 'sim') sims.render(); else renderTrain();
 }
 const curPz = () => S.puzzles.find(p => p.id === S.pid);
 
@@ -278,7 +280,8 @@ function renderTop() {
   if (S.view === 'home') {
     tb.innerHTML = `<h1>Sim Lab</h1><span class="sp"></span><button class="ghost" id="tutB">How it works</button>`;
     $('#tutB').onclick = () => openTutorial(0);
-  } else if (S.view === 'build') {
+  } else if (S.view === 'sim') sims.top(tb);
+  else if (S.view === 'build') {
     const p = curPz();
     tb.innerHTML = `<button class="icon ghost" id="back" aria-label="Back to lab">←</button>
       <input id="pzName" type="text" value="${esc(p.name)}" aria-label="Puzzle name" style="flex:1;background:transparent;border:0;border-bottom:1.5px solid rgba(143,208,255,.4);min-height:40px;font:700 19px 'Chakra Petch';padding:0 2px">
@@ -336,7 +339,9 @@ function renderHome() {
       <div class="small muted">${esc(c.custom ? 'Custom' : (SL.PRESETS[c.preset] || {}).label || 'Custom')}</div>
       <div class="small">Lv ${SL.levelOf(c.xp)} · ${c.tricks.length} trick${c.tricks.length === 1 ? '' : 's'}</div></div>`).join('')}</div>
   <div id="chip"></div>
-  <div class="row" style="margin-top:10px"><button id="scoreB">Crew scorecard</button><button id="bakB">Backups</button><button id="movB">Save &amp; move</button></div>
+  <div class="row" style="margin-top:10px"><button id="scoreB">Crew scorecard</button><button id="bakB">Backups</button><button id="movB">Save &amp; move</button><button id="planB">Training plan</button></div>
+  <div class="sec"><h3>Simulations</h3><span class="muted small">their own worlds and brains</span></div>
+  <div id="simCards"></div>
   <div class="sec"><h3>Puzzles</h3><span class="sp"></span>${S.puzzles.length > 1 ? '<button id="ordB">Reorder</button>' : ''}<button class="pri" id="newPz">+ New puzzle</button></div>
   <div class="pzl">${S.puzzles.map(p => `<article class="pz"><canvas data-th="${esc(p.id)}"></canvas><div>
       <h4>${esc(p.name)}</h4><p>${esc(p.blurb || SL.GOALS[p.goal])}</p>
@@ -350,7 +355,7 @@ function renderHome() {
   h.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { S.undo = []; S.showIssues = false; setView('build', b.dataset.edit); });
   h.querySelectorAll('[data-clone]').forEach(b => b.onclick = () => { const p = S.puzzles.find(q => q.id === b.dataset.clone); if (!p) return; const q = clonePz(p); setView('home'); toast(`<b>Cloned as “${esc(q.name)}”</b><div class="small">Same layout and settings, no records or memories yet.</div>`); });
   if (S.ready) setTimeout(() => { if (S.view === 'home') rateMissing(); }, 1500);
-  $('#scoreB').onclick = () => tools.openScore(); $('#bakB').onclick = () => tools.openBackups(); $('#movB').onclick = () => move.open(); tools.updChip();
+  sims.cards($('#simCards')); $('#scoreB').onclick = () => tools.openScore(); $('#bakB').onclick = () => tools.openBackups(); $('#movB').onclick = () => move.open(); $('#planB').onclick = () => plan.open(); plan.chip(); tools.updChip();
   if ($('#ordB')) $('#ordB').onclick = openOrder;
   $('#newPz').onclick = () => {
     const p = SL.blankPuzzle(12, 16); p.name = 'My puzzle ' + (1 + Math.max(0, ...S.puzzles.map(q => +((/^My puzzle (\d+)$/.exec(q.name) || [])[1] || 0))));
@@ -468,6 +473,8 @@ const TUT = [
   ['Memory', 'Each AI has a solo brain for races and solo puzzles, a team brain for team puzzles, and a memory of its best brain on every puzzle it has trained on. Coming back to a puzzle starts from that memory, so it never has to relearn it. After a session it rehearses the puzzles it remembers, and its solo or team brain only changes if it stays at least as good on all of them.'],
   ['Keeping the best', 'An AI always keeps its best brain. When it tries a new idea and the idea loses, it checks each quarter of the run (each leg) to see whether the failed idea was faster on any of them. If one was, it teaches itself just that part, and keeps the result only if it tests better.'],
   ['Lab tools', 'While training, Vision shows what an AI senses, Play lets you take over one of them, and the Tests tab runs the crew on 200 fresh starts with a map of where things go wrong. Brain history keeps earlier brains so you can go back to one. The Crew scorecard on the home screen checks every level at once.'],
+  ['Training plans', 'Training plan on the home screen trains a list of levels by itself, one after another. It moves on when they’re good enough or stop improving, and carries over what they’ve learned. The zombie levels are set up as one, from the shooting range to The Long Night.'],
+  ['Simulations', 'Kingdoms, Wild, Signals, Sumo and Trust are worlds of their own, with small separate brains. Nothing in them touches the puzzle brains. In Kingdoms and Sumo you can play against the crew.'],
   ['Career mode', 'Brains, levels and discovered tricks carry over from puzzle to puzzle, so your crew gets smarter the more you train them. Have fun breaking things.']
 ];
 function openTutorial(i) {
@@ -531,7 +538,7 @@ function clearOverlay(p, x, y) { for (const k of ['levers', 'belts', 'teles']) p
 const spawnAt = (p, x, y) => p.spawns.findIndex(s => s && s.x === x && s.y === y);
 /* ---------- copying a piece with its settings ---------- */
 // what can be copied, in the order a tap looks for it: the list it's in, and its name
-const COPY = [['drones', () => 'Drone'], ['shops', o => ({ ammo: 'Bullets for sale', gun: 'Stronger gun for sale', door: 'Paid door' })[o.kind || 'ammo']], ['targets', () => 'Target'], ['gates', () => 'Enemy gate'], ['bars', () => 'Barricade'], ['boxes', o => (o.heavy ? 'Heavy ' : '') + (o.cargo ? 'cargo' : 'box')], ['ramps', () => 'Ramp'], ['coins', () => 'Coin'], ['keys', o => 'Key ' + 'ABC'[o.ch - 1]], ['levers', o => 'Lever ' + 'ABC'[o.ch - 1]], ['teles', () => 'Teleporter'], ['doors', o => (o.lock ? 'Locked door ' : 'Door ') + 'ABC'[o.ch - 1]], ['plates', o => 'Plate ' + 'ABC'[o.ch - 1]], ['traps', () => 'Trapdoor'], ['plats', () => 'Platform'], ['belts', () => 'Conveyor']];
+const COPY = [['drones', () => 'Drone'], ['shops', o => ({ ammo: 'Bullets for sale', gun: 'Stronger gun for sale', armor: 'Extra health for sale', door: 'Paid door' })[o.kind || 'ammo']], ['targets', () => 'Target'], ['gates', () => 'Enemy gate'], ['bars', () => 'Barricade'], ['boxes', o => (o.heavy ? 'Heavy ' : '') + (o.cargo ? 'cargo' : 'box')], ['ramps', () => 'Ramp'], ['coins', () => 'Coin'], ['keys', o => 'Key ' + 'ABC'[o.ch - 1]], ['levers', o => 'Lever ' + 'ABC'[o.ch - 1]], ['teles', () => 'Teleporter'], ['doors', o => (o.lock ? 'Locked door ' : 'Door ') + 'ABC'[o.ch - 1]], ['plates', o => 'Plate ' + 'ABC'[o.ch - 1]], ['traps', () => 'Trapdoor'], ['plats', () => 'Platform'], ['belts', () => 'Conveyor']];
 function pieceAt(p, x, y) { for (const [k] of COPY) { const o = k === 'plats' ? p.plats[platAt(p, x, y)] : (p[k] || []).find(q => q.x === x && q.y === y); if (o) return { k, o }; } return null; }
 function pieceText({ k, o }) {
   const L = [COPY.find(q => q[0] === k)[1](o)], v = o.axis === 'v' ? 'up and down' : 'side to side';
@@ -767,7 +774,7 @@ function openTimer(p, T) {
 }
 function openShop(p, k) {
   const d = p.shops[k]; if (!d) return; let snapped = false; const sn = () => { if (!snapped) { snap(p); snapped = true; } };
-  const T = { ammo: ['Bullets', 'Fills the buyer’s magazine and spare bullets. Can be bought again and again.'], gun: ['Stronger gun', 'Each bullet counts as two hits, the magazine is twice as big and it fires faster. Each AI buys its own.'], door: ['Paid door', 'Blocks the way for AIs, enemies and bullets until someone pays. Paid doors side by side open together. An enemy gate behind one stays shut in until then.'] };
+  const T = { ammo: ['Bullets', 'Fills the buyer’s magazine and spare bullets. Can be bought again and again.'], gun: ['Stronger gun', 'Each bullet counts as two hits, the magazine is twice as big and it fires faster. Each AI buys its own.'], armor: ['Extra health', 'Fills the buyer’s health and lets it take two more hits. Each AI buys its own, once.'], door: ['Paid door', 'Blocks the way for AIs, enemies and bullets until someone pays. Paid doors side by side open together. An enemy gate behind one stays shut in until then.'] };
   const draw = () => {
     const kind = d.kind || 'ammo', cost = d.cost == null ? SL.SHOP[kind] : d.cost;
     const close = sheet(`<h3 style="margin:0 0 4px">Buy spot ${k + 1}</h3><div class="fld"><span class="lbl">What it sells</span><div class="seg">${Object.keys(T).map(n => `<button data-sk="${n}" class="${kind === n ? 'on' : ''}">${T[n][0]}</button>`).join('')}</div><span class="note">${T[kind][1]}</span></div>
@@ -931,15 +938,16 @@ function openSettings() {
         <span class="note">${(p.surviveNeed || (p.mode === 'shared' ? 'all' : 'self')) === 'all' ? 'All three share one arena, and it only counts if every one of them survives.' : 'Each AI is scored on its own survival.'}</span></div>
         <div class="fld"><label for="sdur">Survive for (seconds)</label><input type="number" id="sdur" inputmode="numeric" min="5" max="180" value="${p.time}"><span class="note">Any length from 5 to 180 seconds. Longer runs train more slowly.</span></div>`
       : p.goal === 'horde' ? (() => { const h = Object.assign({}, SL.HORDE, p.horde), sl = (k, t, a, b, s, v) => `<label for="h_${k}">${t}: <span id="h_${k}v">${v}</span></label><input type="range" id="h_${k}" min="${a}" max="${b}" step="${s}" value="${h[k]}">`;
-        return `<div class="fld"><span class="lbl">How they win</span><div class="seg"><button data-hw="clear" class="${h.win !== 'hold' ? 'on' : ''}">Clear every round</button><button data-hw="hold" class="${h.win === 'hold' ? 'on' : ''}">Hold out</button></div><span class="note">${h.win === 'hold' ? 'Stay alive until time’s up. New waves arrive on schedule, whether or not the last one is dealt with.' : 'Bring down every enemy in every round before time’s up.'}</span></div>
+        return `<div class="fld"><span class="lbl">How they win</span><div class="seg"><button data-hw="clear" class="${h.win !== 'hold' && h.win !== 'endless' ? 'on' : ''}">Clear rounds</button><button data-hw="hold" class="${h.win === 'hold' ? 'on' : ''}">Hold out</button><button data-hw="endless" class="${h.win === 'endless' ? 'on' : ''}">Endless</button></div><span class="note">${h.win === 'endless' ? 'The rounds never stop. It counts as solved once they get through the goal round, and they keep playing to see how far they can go. Every fifth round enemies take one more hit.' : h.win === 'hold' ? 'Stay alive until time’s up. New waves arrive on schedule, whether or not the last one is dealt with.' : 'Bring down every enemy in every round before time’s up.'}</span></div>
         <div class="fld"><label class="chk"><input type="checkbox" id="hRef" ${h.refill === false ? '' : 'checked'}> <span>Free bullets every round</span></label><span class="note">${h.refill === false ? 'Off: the only way to get more is a buy spot that sells bullets.' : 'Spare bullets refill with each new round. Turn off to make bullets something they have to buy.'}</span>
         ${p.shops.length ? `<label for="hPts">Points to start with: <span id="hPtsv">${h.pts || 0}</span></label><input type="range" id="hPts" min="0" max="2000" step="50" value="${h.pts || 0}">` : ''}</div>
         ${p.mode === 'race' ? '' : `<div class="fld"><span class="lbl">Who has to make it</span><div class="seg"><button data-ha="any" class="${h.all ? '' : 'on'}">Anyone</button><button data-ha="all" class="${h.all ? 'on' : ''}">Everyone</button></div><span class="note">${h.all ? 'If one of them is lost for good, the run is over.' : 'The team makes it if at least one is still standing.'}</span>
         <label class="chk"><input type="checkbox" id="hRev" ${p.revive ? 'checked' : ''}> <span>Downs and revives</span></label><span class="note">${p.revive ? 'Out of health, an AI goes down for 15 seconds instead of being out. It can crawl slowly and can’t be hurt. A teammate next to it gets it up by holding grab for 3 seconds. If all three are down, it’s over.' : 'Out of health means out for the rest of the run.'}</span>
         ${p.revive ? `<label class="chk"><input type="checkbox" id="hHurt" ${h.hurt ? 'checked' : ''}> <span>One starts on the ground</span></label><span class="note">A different one from run to run. Good practice for learning to help.</span>` : ''}</div>`}
-        <div class="fld"><span class="lbl">The horde</span>${sl('rounds', h.win === 'hold' ? 'Waves' : 'Rounds to clear', 1, 12, 1, h.rounds)}${sl('first', 'Enemies in round 1', 1, 15, 1, h.first)}${sl('more', 'More each round', 0, 8, 1, h.more)}${sl('hp', 'Hits each one takes', 1, 5, 1, h.hp)}${sl('sp', 'Their speed', .5, 2.5, .25, h.sp + '×')}
-        <span class="note"><span id="hSum">${SL.hordeSize(h)} enemies in all.</span> 1× is half an AI’s walking pace, and they get 8% faster every round. ${h.win === 'hold' ? '' : 'Clearing a round heals everyone standing by one hit.'} ${p.mode === 'race' ? 'Each AI faces its own horde alone.' : 'The team makes it as long as someone is still standing. Bullets pass through teammates.'}</span></div>
-        <div class="fld"><label for="sdur">Time limit (seconds)</label><input type="number" id="sdur" inputmode="numeric" min="10" max="180" value="${p.time}"><span class="note">Up to 180. Long games train more slowly.</span></div>`; })()
+        <div class="fld"><span class="lbl">The horde</span>${sl('rounds', h.win === 'hold' ? 'Waves' : h.win === 'endless' ? 'Goal round' : 'Rounds to clear', 1, 12, 1, h.rounds)}${sl('first', 'Enemies in round 1', 1, 15, 1, h.first)}${sl('more', 'More each round', 0, 8, 1, h.more)}${sl('hp', 'Hits each one takes', 1, 5, 1, h.hp)}${sl('sp', 'Their speed', .5, 2.5, .25, h.sp + '×')}
+        <label class="chk"><input type="checkbox" id="hKind" ${h.kinds ? 'checked' : ''}> <span>Runners and brutes</span></label><span class="note">${h.kinds ? 'Small fast ones join from round 2. Big slow ones join from round 3: they take three times the hits, don’t flinch, and hit for two.' : 'Off: every enemy is the same.'}</span>
+        <span class="note"><span id="hSum">${SL.hordeSize(h)} enemies ${h.win === 'endless' ? 'up to the goal round' : 'in all'}.</span> 1× is half an AI’s walking pace, and they get 8% faster every round. ${h.win === 'hold' ? '' : 'Clearing a round heals everyone standing by one hit.'} ${p.mode === 'race' ? 'Each AI faces its own horde alone.' : 'The team makes it as long as someone is still standing. Bullets pass through teammates.'}</span></div>
+        <div class="fld"><label for="sdur">Time limit (seconds)</label><input type="number" id="sdur" inputmode="numeric" min="10" max="${h.win === 'endless' ? 300 : 180}" value="${p.time}"><span class="note">Up to ${h.win === 'endless' ? 300 : 180}. Long games train more slowly.</span></div>`; })()
       : `<div class="fld"><label for="st">Time limit: <span id="stv">${p.time}</span>s</label><input type="range" id="st" min="10" max="${SL.bigLevel(p) || p.time > 60 ? 120 : 60}" step="5" value="${p.time}"></div>`}
       <div class="fld"><label for="sc">Generation limit</label><input type="number" id="sc" inputmode="numeric" min="1" max="5000" value="${p.genCap}"><span class="note">Any number from 1 to 5000.</span></div>
       ${adv() ? '' : `<label class="chk"><input type="checkbox" id="ss" ${p.stopOnSolve ? 'checked' : ''}> Stop when solved</label>`}
@@ -972,14 +980,15 @@ function openSettings() {
     if (p.goal === 'horde' && p.mode !== 'race') { const hs = (k, v) => { p.horde = Object.assign({}, SL.HORDE, p.horde); if (v) p.horde[k] = true; else delete p.horde[k]; re(); };
       document.querySelectorAll('[data-ha]').forEach(b => b.onclick = () => hs('all', b.dataset.ha === 'all')); $('#hRev').onchange = e => { p.revive = e.target.checked; re(); }; if ($('#hHurt')) $('#hHurt').onchange = e => hs('hurt', e.target.checked); }
     if (p.goal === 'horde') { $('#hRef').onchange = e => { p.horde = Object.assign({}, SL.HORDE, p.horde); if (e.target.checked) delete p.horde.refill; else p.horde.refill = false; re(); }; if ($('#hPts')) $('#hPts').oninput = e => { p.horde = Object.assign({}, SL.HORDE, p.horde, { pts: +e.target.value }); if (!p.horde.pts) delete p.horde.pts; $('#hPtsv').textContent = e.target.value; }; }
-    if (p.goal === 'horde') document.querySelectorAll('[data-hw]').forEach(b => b.onclick = () => { p.horde = Object.assign({}, SL.HORDE, p.horde); if (b.dataset.hw === 'hold') p.horde.win = 'hold'; else delete p.horde.win; re(); });
-    if (p.goal === 'horde') for (const k of Object.keys(SL.HORDE)) $('#h_' + k).oninput = e => { p.horde = Object.assign({}, SL.HORDE, p.horde, { [k]: +e.target.value }); $('#h_' + k + 'v').textContent = e.target.value + (k === 'sp' ? '×' : ''); $('#hSum').textContent = SL.hordeSize(p.horde) + ' enemies in all.'; };
+    if (p.goal === 'horde') document.querySelectorAll('[data-hw]').forEach(b => b.onclick = () => { p.horde = Object.assign({}, SL.HORDE, p.horde); if (b.dataset.hw !== 'clear') p.horde.win = b.dataset.hw; else delete p.horde.win; if (p.horde.win === 'endless' && p.time < 120) p.time = 180; if (p.horde.win !== 'endless') p.time = Math.min(180, p.time); re(); });
+    if ($('#hKind')) $('#hKind').onchange = e => { p.horde = Object.assign({}, SL.HORDE, p.horde); if (e.target.checked) p.horde.kinds = true; else delete p.horde.kinds; re(); };
+    if (p.goal === 'horde') for (const k of Object.keys(SL.HORDE)) $('#h_' + k).oninput = e => { p.horde = Object.assign({}, SL.HORDE, p.horde, { [k]: +e.target.value }); $('#h_' + k + 'v').textContent = e.target.value + (k === 'sp' ? '×' : ''); $('#hSum').textContent = SL.hordeSize(p.horde) + (p.horde.win === 'endless' ? ' enemies up to the goal round.' : ' enemies in all.'); };
     const gset = (id, k) => { const el = $('#' + id); if (el) el.oninput = e => { p.gun = Object.assign({ mag: 6, spare: 18, reload: 1.5 }, p.gun, { [k]: +e.target.value }); $('#' + id + 'v').textContent = e.target.value; }; }; gset('gm', 'mag'); gset('gs', 'spare'); gset('gr', 'reload');
     if ($('#gu')) $('#gu').onchange = e => { p.gun = Object.assign({ mag: 6, reload: 1.5 }, p.gun, { spare: e.target.checked ? -1 : 18 }); re(); };
     document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { p.mode = b.dataset.mode; re(); });
     document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => { const [s, r] = b.dataset.role.split(':'); p.roles[+s] = r; re(); });
     document.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => { p.surviveNeed = b.dataset.sv; if (b.dataset.sv === 'all') p.mode = 'shared'; re(); });
-    if ($('#sdur')) $('#sdur').oninput = e => { const v = Math.round(+e.target.value); if (v >= 5) p.time = Math.min(180, v); };
+    if ($('#sdur')) $('#sdur').oninput = e => { const v = Math.round(+e.target.value); if (v >= 5) p.time = Math.min(p.goal === 'horde' && (p.horde || {}).win === 'endless' ? 300 : 180, v); };
     document.querySelectorAll('[data-hp]').forEach(b => b.onclick = () => { p.health = +b.dataset.hp; re(); });
     if ($('#png')) $('#png').onchange = e => { p.pings = e.target.checked; };
     document.querySelectorAll('[data-need]').forEach(b => b.onclick = () => { p.teamNeed = b.dataset.need; re(); });
@@ -1033,14 +1042,14 @@ const trainTh = () => { if (!S.th) { S.th = new SL.Thread(m => { if (S.trainer) 
 const jobTh = () => S.jth || (S.jth = new SL.Thread());
 function dropTrainer() { if (S.trainer) S.trainer.stop(); S.sharing = false; S.trainer = null; S.tpid = null; }
 const litePz = p => { const { best, best0, mem, rates, ...r } = p; return clone(r); };
-async function openTrain(pid) {
+async function openTrain(pid, quiet) { // quiet: the training plan moving on, without pulling you out of another screen
   const p = S.puzzles.find(q => q.id === pid);
   const issues = SL.validate(p);
-  if (issues.length) { S.showIssues = true; setView('build', pid); return; }
+  if (issues.length) { if (quiet) return; S.showIssues = true; setView('build', pid); return; }
   if (S.tpid !== pid || !S.trainer) {
     commitCareer(true);
     if (S.consolP) { // a just-finished session must be consolidated before its brains are used again
-      const v = document.createElement('div'); v.className = 'sheet-bg'; v.style.alignItems = 'center'; v.innerHTML = '<div class="disp" style="font-size:20px;text-align:center">Finishing the last session’s memories…</div>'; document.body.appendChild(v);
+      const v = document.createElement('div'); v.className = 'sheet-bg'; v.style.alignItems = 'center'; v.innerHTML = '<div class="disp" style="font-size:20px;text-align:center">Finishing the last session’s memories…</div>'; if (!quiet) document.body.appendChild(v);
       try { await flushConsol(); } finally { v.remove(); }
       if (!S.puzzles.includes(p)) return;
     }
@@ -1053,7 +1062,7 @@ async function openTrain(pid) {
   }
   // a new session loads paused (the Ready panel starts it); one already running in the background just comes back on screen
   if (!S.trainer.finished && !(S.trainer.runN && !S.tv.paused)) { S.tv.paused = true; S.trainer.waiting = true; }
-  setView('train', pid);
+  if (!quiet || S.view === 'train') setView('train', pid);
 }
 /* how often they solve each level, kept with the level: p.rates = { sig, L: [{ g: generations trained in all, v: share per AI, x: on variations }] } */
 const ratesOf = p => p.rates && p.rates.sig === pzSig(p) ? p.rates.L : [];
@@ -1657,6 +1666,8 @@ function startsFor(p) {
     else if (ob) L.push({ w: ob, src: 'career', label: `its ${other} brain (no ${kind} brain yet)` });
     S.puzzles.filter(q => q !== p && q.mem && q.mem[s] && SL.isTeamPz(q) === team).sort((a, b) => (b.memAt || 0) - (a.memAt || 0)).slice(0, 3)
       .forEach(q => { const w = memOf(q, s); if (w) L.push({ w, src: 'other', label: `its memory of ${q.name}` }); });
+    // shooting and staying alive carry over between solo and team zombie levels, so those also try the latest ones of the other kind
+    const zed = q => q.goal === 'horde' || q.goal === 'shoot'; if (zed(p)) S.puzzles.filter(q => q !== p && zed(q) && q.mem && q.mem[s] && SL.isTeamPz(q) !== team).sort((a, b) => (b.memAt || 0) - (a.memAt || 0)).slice(0, 2).forEach(q => { const w = memOf(q, s); if (w) L.push({ w, src: 'other', label: `its memory of ${q.name}` }); });
     return L;
   });
 }
@@ -1707,7 +1718,7 @@ function placePop(el) {
 async function flushConsol() { while (S.consolQ.length || S.consolP) await kickConsol(); }
 
 /* ---------- toasts ---------- */
-const pauseBig = () => S.meta.pauseBig !== false && S.tv.speed !== 'max';
+const pauseBig = () => S.meta.pauseBig !== false && S.tv.speed !== 'max' && !(S.trainer && S.trainer.planned); // a training plan never stops for pop-ups
 function toast(html, spec, label, big) { S.toasts.push({ html, spec, label, big: !!big }); if (!S.toastOn) nextToast(); }
 function nextToast() {
   const t = S.toasts.shift(); if (!t) { S.toastOn = false; return; }
@@ -1792,7 +1803,7 @@ function handleEvents() {
       toast(`<b>Team rethinks off</b><div class="small">The puzzle is solved, so the experiment was wrapped up and all variations now refine the winning plan.</div>`);
     } else if (e.type === 'teamRevert' && S.view === 'train') {
       toast(`<b>Team experiment dropped</b><div class="small">It didn't beat the usual plan. They'll try again if they stall. Gen ${e.gen + 1}</div>`);
-    } else if (e.type === 'done') { commitCareer(true); recap.finish(tr); if (S.view === 'train') updEnd(); else toast(`<b style="color:var(--go)">Training finished: ${esc((S.puzzles.find(q => q.id === S.tpid) || {}).name || '')}</b><div class="small">${tr.gen} generations. Open the puzzle to see how they did.</div>`); }
+    } else if (e.type === 'done') { commitCareer(true); recap.finish(tr); if (S.view === 'train') updEnd(); else if (!tr.planned) toast(`<b style="color:var(--go)">Training finished: ${esc((S.puzzles.find(q => q.id === S.tpid) || {}).name || '')}</b><div class="small">${tr.gen} generations. Open the puzzle to see how they did.</div>`); }
   }
   if (gen && tr.gen - tr.committed.gen >= 25) commitCareer(false);
   if (gen && S.view === 'train') {
@@ -1805,6 +1816,8 @@ const recap = SL.labRecap({ $, S, esc, pct, sheet, persist, encSpec, decSpec, cu
 const tools = SL.labTools({ $, S, esc, pct, sheet, toast, persist, encSpec, decSpec, memOf, litePz, jobTh, playSpec, setView, openTrain, commitCareer, dropTrainer, curPz, names, DPR, fitCanvas, inView, pzSig, unpack, isTeam, recordOf, serialCrew, deCrew, pzDocs, flushConsol: () => flushConsol(), refreshHome: () => { heroBrains = null; if (S.view === 'home') renderHome(); }, bak: id => db && uid0 && dbLive ? db.collection('data/users/' + uid0 + '/backup/' + id) : null, hist: pid => db && uid0 ? db.collection('data/users/' + uid0 + '/hist/' + pid) : null, dbQueue, setPaused: v => setPaused(v), updStart: () => updStart() });
 
 const sub = k => id => db && uid0 && dbLive ? db.collection('data/users/' + uid0 + '/' + k + '/' + id) : null;
+const sims = SL.labSims({ $, S, esc, pct, sheet, toast, fitCanvas, DPR, setView, dbQueue, renderTop, simTh: on => { if (!S.sth) { S.sth = new SL.Thread(m => sims.got(m)); setPower(); } return S.sth; } });
+const plan = SL.labPlan({ $, S, esc, sheet, toast, persist, rateNowOf, plural, openTrain, refresh: () => { if (S.view === 'train') { const b = $('#pp'); if (b) b.textContent = S.tv.paused ? '▶' : '⏸'; updStart(); updEnd(); updStatus(); } } });
 const move = SL.labMove({ $, S, esc, sheet, toast, commitCareer, dropTrainer, settle, flushConsol: () => flushConsol(), main: () => dbLive ? col : null, root: () => p => db.collection('data/users/' + uid0 + '/' + p), hist: sub('hist'), rec: sub('recap'), bak: sub('backup') });
 
 /* ---------------- main loop ---------------- */
@@ -1896,10 +1909,11 @@ function frame(now) {
     }
   }
   if (S.view === 'home' && now - (S.chipT || 0) > 400) { S.chipT = now; tools.updChip(); }
+  if (S.view === 'sim') sims.frame(now, dt);
   requestAnimationFrame(frame);
 }
 
-window.addEventListener('resize', () => { if (S.view === 'build') layoutEditor(); else if (S.view === 'train') { layoutTrain(); updTab(); } else sizeHero(); });
+window.addEventListener('resize', () => { if (S.view === 'build') layoutEditor(); else if (S.view === 'train') { layoutTrain(); updTab(); } else if (S.view === 'sim') sims.layout(); else sizeHero(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { commitCareer(false); saveLocal(true); } });
 
 function start(data) {
