@@ -1,7 +1,7 @@
 /* Sim Lab: screens for the simulations: cards on the home screen, watching, training, charts, and playing yourself. */
 (function () {
 'use strict';
-const SL = window.SL, TAU = Math.PI * 2, CREW = SL.COLORS, GREY = ['#a9b8d6', '#8fa3c7', '#c3b6e6', '#d8c3a5'];
+const SL = window.SL, TAU = Math.PI * 2, CREW = SL.COLORS, GREY = ['#a9b8d6', '#e3a3c4', '#8fd3c9', '#d8c3a5'];
 const INFO = {
   kingdom: { blurb: 'Three warrior kings, one map. Hire workers, raise an army, take land, and capture a rival king for ransom.', why: 'Most land when time runs out wins. A king is worth about three soldiers, but only soldiers can take land. Two kings who both offer peace trade with each other, until one of them attacks.', rate: 'Wins against scripted kings', chance: o => 1 / o.kings, unit: 'games won', w: 20, h: 26, hz: 5, sp: [1, 2, 4, 8], play: true },
   wild: { blurb: 'No goals and no scores. Three families eat, breed and die, and natural selection decides what they turn into.', w: 48, h: 60, hz: 5, sp: [1, 4, 16, 'max'] },

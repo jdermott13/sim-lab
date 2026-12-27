@@ -3,7 +3,7 @@
    To give a new simulation an editor, add an entry to SPEC. */
 (function () {
 'use strict';
-const SL = window.SL, TAU = Math.PI * 2, CREW = SL.COLORS, GREY = ['#a9b8d6', '#8fa3c7', '#c3b6e6', '#d8c3a5'], ART = SL.ART, P = Math.random, ri = n => Math.floor(P() * n), clone = o => JSON.parse(JSON.stringify(o));
+const SL = window.SL, TAU = Math.PI * 2, CREW = SL.COLORS, GREY = ['#a9b8d6', '#e3a3c4', '#8fd3c9', '#d8c3a5'], ART = SL.ART, P = Math.random, ri = n => Math.floor(P() * n), clone = o => JSON.parse(JSON.stringify(o));
 const setT = (m, i, k) => { m.t = m.t.slice(0, i) + k + m.t.slice(i + 1); }, count = (m, k) => m.t.split(k).length - 1;
 /* a grid of squares: most simulations are this */
 const grid = o => Object.assign({
