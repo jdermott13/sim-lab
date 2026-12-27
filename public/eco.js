@@ -8,10 +8,28 @@ const X = new Float64Array(IN), O = new Float64Array(OUT);
 SL.ECO = { W, H, NB, MAX: 280 };
 SL.Eco = class {
   constructor(o) {
-    o = o || {}; this.opts = Object.assign({ food: 1.6, mut: 1 }, o.opts); this.rand = SL.mulberry(o.seed || (Date.now() & 0x7fffffff)); this.t = o.t || 0; this.C = []; this.P = []; this.id = 1; this.hist = (o.hist || []).slice(); this.born = [0, 0, 0]; this.gone = (o.gone || [0, 0, 0]).slice(); this.bank = [[], [], []]; this.ev = [];
-    if (o.seeds) for (const q of o.seeds) this.add(q.f, Float32Array.from(q.w), q.b.slice(), q.g);
+    o = o || {}; this.opts = Object.assign({ food: 1.6, mut: 1, seasons: false }, o.opts); this.rand = SL.mulberry(o.seed || (Date.now() & 0x7fffffff)); this.t = o.t || 0; this.C = []; this.P = []; this.id = 1; this.hist = (o.hist || []).slice(); this.born = [0, 0, 0]; this.gone = (o.gone || [0, 0, 0]).slice(); this.bank = [[], [], []]; this.ev = []; this.sp = o.sp ? JSON.parse(JSON.stringify(o.sp)) : []; this.nsp = 1 + this.sp.reduce((a, q) => Math.max(a, q.id), 0); this.dry = 0; this.log = (o.log || []).slice();
+    if (o.seeds) for (const q of o.seeds) this.add(q.f, Float32Array.from(q.w), q.b.slice(), q.g).s = q.s && this.sp.some(x => x.id === q.s) ? q.s : 0;
     for (let f = 0; f < 3; f++) if (!this.C.some(c => c.f === f)) this.found(f, 26);
     while (this.P.length < 170) this.sprout();
+  }
+  /* kinds: a young one whose body has drifted far enough from what its kind started as begins a new kind */
+  kind(c, from) {
+    const p = this.sp.find(q => q.id === from); if (p && Math.hypot((c.b[0] - p.b[0]) * 1.4, c.b[1] - p.b[1], c.b[2] - p.b[2]) < .42) { c.s = p.id; return; }
+    const near = !p && this.sp.filter(q => q.f === c.f && !q.end).find(q => Math.hypot((c.b[0] - q.b[0]) * 1.4, c.b[1] - q.b[1], c.b[2] - q.b[2]) < .42); if (near) { c.s = near.id; return; }
+    const q = { id: this.nsp++, from: p ? p.id : 0, f: c.f, t: this.t, b: c.b.map(x => +x.toFixed(2)), n: 0, top: 0, end: 0 }; this.sp.push(q); c.s = q.id;
+  }
+  tally() {
+    const n = new Map(); for (const c of this.C) { if (!c.s) this.kind(c, 0); n.set(c.s, (n.get(c.s) || 0) + 1); }
+    for (const q of this.sp) { if (q.end) continue; q.n = n.get(q.id) || 0; if (q.n > q.top) q.top = q.n; if (!q.n) q.end = this.t; }
+    if (this.sp.length > 60) { const keep = new Set(this.sp.filter(q => !q.end).map(q => q.id)); this.sp.filter(q => q.end).sort((a, b) => b.top - a.top).slice(0, 24).forEach(q => keep.add(q.id)); const up = q => { let f = q.from; while (f && !keep.has(f)) { const p = this.sp.find(x => x.id === f); f = p ? p.from : 0; } return f; }; const L = this.sp.filter(q => keep.has(q.id)); L.forEach(q => { q.from = up(q); }); this.sp = L; } // small ones that left nothing behind are forgotten
+  }
+  /* 0 spring, 1 summer, 2 autumn, 3 winter; a year is 4 minutes */
+  season() { return this.opts.seasons ? Math.floor(this.t % 1200 / 300) : -1; }
+  strike(k) { // things the person can throw at them
+    if (k === 'feast') { for (let i = 0; i < 180; i++) this.sprout(); } else if (k === 'drought') { this.dry = 450; this.P = this.P.filter(() => this.rand() < .35); }
+    else { const x = this.rand() * W, y = this.rand() * H, R = 15; let n = 0; this.C = this.C.filter(c => { const d = Math.hypot(wrap(c.x - x, W), wrap(c.y - y, H)); if (d < R) n++; return d >= R; }); this.P = this.P.filter(p => Math.hypot(wrap(p.x - x, W), wrap(p.y - y, H)) >= R); this.hitAt = [x, y, R, this.t]; this.log.push([this.t, k, n]); return; }
+    this.log.push([this.t, k, 0]);
   }
   g() { let u = 0; while (!u) u = this.rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * this.rand()); }
   found(f, n) { for (let i = 0; i < n; i++) { const B = this.bank[f]; if (B.length && this.rand() < .8) { const q = B[Math.floor(this.rand() * B.length)]; this.add(f, this.vary(q.w, 1.5), this.body(q.b, 1.5), q.g); } else { const w = new Float32Array(NB); for (let k = 0; k < NB; k++) w[k] = this.g() * .6; this.add(f, w, [cl(.35 + this.g() * .2, 0, 1), cl(1 + this.g() * .15, .6, 1.8), cl(1 + this.g() * .15, .5, 1.8)], 0); } } }
@@ -45,15 +63,16 @@ SL.Eco = class {
       const cap = 130 * c.b[1]; if (c.e > cap && C.length + born.length < SL.ECO.MAX && c.age > 60) { c.e *= .5; c.kids++; born.push([c, c.e * .9]); }
       if (c.e > cap * 1.4) c.e = cap * 1.4;
     }
-    for (const [m, e] of born) { m.e -= 0; const k = this.add(m.f, this.vary(m.w), this.body(m.b), m.g + 1, (m.x + this.g() * .5 + W) % W, (m.y + this.g() * .5 + H) % H, e); if (this.rand() < .05) { const B = this.bank[m.f]; B.push({ w: m.w, b: m.b, g: m.g }); if (B.length > 20) B.shift(); } k.a = m.a + 3; }
+    for (const [m, e] of born) { m.e -= 0; const k = this.add(m.f, this.vary(m.w), this.body(m.b), m.g + 1, (m.x + this.g() * .5 + W) % W, (m.y + this.g() * .5 + H) % H, e); this.kind(k, m.s); if (this.rand() < .05) { const B = this.bank[m.f]; B.push({ w: m.w, b: m.b, g: m.g }); if (B.length > 20) B.shift(); } k.a = m.a + 3; }
     if (C.some(c => c.e <= 0)) this.C = this.C.filter(c => c.e > 0); if (P.some(p => p.x0)) this.P = P.filter(p => !p.x0);
-    for (let k = this.opts.food * 1.5; k > 0 && this.P.length < 420; k--) if (this.rand() < k) this.sprout(); if (this.ev.length > 30) this.ev.splice(0, 15);
+    const sea = this.season(); if (this.dry > 0) this.dry--; if (this.log.length > 20) this.log.splice(0, 5); if (this.t % 25 === 0) this.tally();
+    for (let k = this.opts.food * 1.5 * (sea < 0 ? 1 : [1.3, 1.2, .9, .35][sea]) * (this.dry > 0 ? .25 : 1); k > 0 && this.P.length < 420; k--) if (this.rand() < k) this.sprout(); if (this.ev.length > 30) this.ev.splice(0, 15);
     if (this.t % 25 === 0) { const n = [0, 0, 0]; for (const c of this.C) n[c.f]++; for (let f = 0; f < 3; f++) if (n[f] && n[f] < 12 && this.bank[f].length > 1) { const q = this.bank[f][Math.floor(this.rand() * this.bank[f].length)]; this.add(f, this.vary(q.w), this.body(q.b), q.g); } } /* a family that gets rare gets a newcomer now and then, so it isn't wiped out by one bad minute */
     if (this.t % 150 === 0) for (let f = 0; f < 3; f++) if (!this.C.some(c => c.f === f)) { this.gone[f]++; this.found(f, 14); } // a family that dies out gets another chance, from its stored young
     if (this.t % 300 === 0) { this.hist.push(this.census()); if (this.hist.length > 240) this.hist = this.hist.filter((_, i) => i % 2 === 0 || i > this.hist.length - 40); }
   }
   census() { const o = { t: this.t, n: [0, 0, 0], d: [0, 0, 0], z: [0, 0, 0], v: [0, 0, 0], g: [0, 0, 0], p: this.P.length, h: 0 }; for (const c of this.C) { o.n[c.f]++; o.d[c.f] += c.b[0]; o.z[c.f] += c.b[1]; o.v[c.f] += c.b[2]; o.g[c.f] = Math.max(o.g[c.f], c.g); if (c.b[0] > .45 && c.b[0] >= .5) o.h++; } for (let f = 0; f < 3; f++) for (const k of 'dzv') o[k][f] = o.n[f] ? +(o[k][f] / o.n[f]).toFixed(2) : 0; return o; }
   /* enough of each family to pick up from later */
-  save() { const S = []; for (let f = 0; f < 3; f++) { const L = this.C.filter(c => c.f === f), n = Math.min(26, L.length); for (let i = 0; i < n; i++) { const c = L[Math.floor(i * L.length / n)]; S.push({ f, w: c.w, b: c.b.map(x => +x.toFixed(3)), g: c.g }); } } return { t: this.t, gone: this.gone, hist: this.hist, seeds: S }; }
+  save() { const S = []; for (let f = 0; f < 3; f++) { const L = this.C.filter(c => c.f === f), n = Math.min(26, L.length); for (let i = 0; i < n; i++) { const c = L[Math.floor(i * L.length / n)]; S.push({ f, w: c.w, b: c.b.map(x => +x.toFixed(3)), g: c.g, s: c.s }); } } return { t: this.t, gone: this.gone, hist: this.hist, seeds: S, sp: this.sp, log: this.log }; }
 };
 })(typeof window !== 'undefined' ? window : globalThis);

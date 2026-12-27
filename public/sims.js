@@ -28,14 +28,15 @@ const seeded = a => { const f = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = 
 SL.SimTrainer = class {
   constructor(id, crew, o) {
     o = o || {}; const d = this.d = SL.SIMS[id]; this.id = this.simId = id; this.crew = crew; this.opts = SL.simOpts(id, o.opts); this.rng = seeded(o.seed || (Date.now() & 0x7fffffff)); this.par = o.par || null;
-    this.P = d.P || 24; this.N = SL.simSize(d); this.gen = o.gens || 0; this.rates = (o.rates || []).slice(); this.log = []; this.old = [0, 1, 2].map(s => ((o.old || [])[s] || []).slice());
+    this.P = d.P || 24; this.N = SL.simSize(d); this.gen = o.gens || 0; this.rates = (o.rates || []).slice(); this.log = []; this.old = [0, 1, 2].map(s => ((o.old || [])[s] || []).map(w => this.fit1(w)).filter(Boolean));
     this.bots = Object.keys(d.bots || {});
     this.pops = [0, 1, 2].map(s => {
-      const t = crew[s].traits, sig = .08 + .22 * t.curiosity, b = o.brains && o.brains[s] && o.brains[s].length === this.N ? Float32Array.from(o.brains[s]) : null;
+      const t = crew[s].traits, sig = .08 + .22 * t.curiosity, b = o.brains && o.brains[s] ? this.fit1(o.brains[s]) : null;
       return { sig0: sig, sig, stall: 0, best: b, M: Array.from({ length: this.P }, (_, i) => b && i < this.P * .75 ? (i ? this.mut(b, sig) : Float32Array.from(b)) : this.fresh()) };
     });
     this.now = null; if (this.pops.some(p => p.best)) this.rate();
   }
+  fit1(w) { return w.length === this.N ? Float32Array.from(w) : this.d.upgrade ? this.d.upgrade(w) : null; }
   g() { let u = 0; while (!u) u = this.rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.283185307 * this.rng()); }
   fresh() { const w = new Float32Array(this.N); for (let i = 0; i < this.N; i++) w[i] = this.g() * .5; return w; }
   mut(w, sig) { const c = Float32Array.from(w), rate = this.rng() < .5 ? .08 : .25; for (let i = 0; i < this.N; i++) if (this.rng() < rate) c[i] += this.g() * sig; return c; }

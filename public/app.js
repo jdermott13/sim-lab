@@ -475,7 +475,7 @@ const TUT = [
   ['Keeping the best', 'An AI always keeps its best brain. When it tries a new idea and the idea loses, it checks each quarter of the run (each leg) to see whether the failed idea was faster on any of them. If one was, it teaches itself just that part, and keeps the result only if it tests better.'],
   ['Lab tools', 'While training, Vision shows what an AI senses, Play lets you take over one of them, and the Tests tab runs the crew on 200 fresh starts with a map of where things go wrong. Brain history keeps earlier brains so you can go back to one. The Crew scorecard on the home screen checks every level at once.'],
   ['Training plans', 'Training plan on the home screen trains a list of levels by itself, one after another. It moves on when they’re good enough or stop improving, and carries over what they’ve learned. The zombie levels are set up as one, from the shooting range to The Long Night.'],
-  ['Simulations', 'Kingdoms, Wild, Signals, Sumo and Trust are worlds of their own, with small separate brains. Nothing in them touches the puzzle brains. In Kingdoms and Sumo you can play against the crew.'],
+  ['Simulations', 'Kingdoms, Wild, Signals, Sumo and Trust are worlds of their own, with small separate brains. Nothing in them touches the puzzle brains. In Kingdoms and Sumo you can play against the crew. The gear button in Kingdoms sets peace, seasons, sieges and an order for each king.'],
   ['Career mode', 'Brains, levels and discovered tricks carry over from puzzle to puzzle, so your crew gets smarter the more you train them. Have fun breaking things.']
 ];
 function openTutorial(i) {
