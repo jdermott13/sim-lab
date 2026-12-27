@@ -153,6 +153,7 @@ function migrateRange() {
     if (h && n && h.horde && h.horde.rounds === 3 && h.horde.first === 4 && h.horde.more === 2 && h.gun && h.gun.mag === 5 && h.gun.spare === 0 && h.time === 75) { h.horde = n.horde; h.gun = n.gun; h.time = n.time; h.blurb = n.blurb; persist('pz', h); }
     S.meta.bars2 = true; persist('meta');
   }
+  const ln = S.puzzles.find(q => q.id === 'starter22'); if (ln && !ln.gensTotal && ln.horde && ln.horde.rounds === 8 && ln.horde.first === 4) { ln.horde.rounds = 5; persist('pz', ln); } // its goal round came down the evening it arrived
   const want = [!S.meta.range1 && 'shoot', !S.meta.horde1 && 'horde', !S.meta.boards1 && 'boards', !S.meta.rescue1 && 'rescue', !S.meta.shop1 && 'shop', !S.meta.house1 && 'house', !S.meta.final1 && 'final'].filter(Boolean); if (!want.length) return;
   for (const p of SL.starterPuzzles()) if (want.includes(p.horde && (p.horde.kinds || p.horde.win === 'endless') ? 'final' : p.shops.some(q => q.kind === 'door') ? 'house' : p.shops.length ? 'shop' : p.horde && p.horde.all && p.goal === 'horde' ? 'rescue' : p.bars.length ? 'boards' : p.goal) && !S.puzzles.some(q => q.id === p.id)) { S.puzzles.push(p); if (S.meta.pzOrder) S.meta.pzOrder.push(p.id); persist('pz', p); }
   S.meta.range1 = S.meta.horde1 = S.meta.boards1 = S.meta.rescue1 = S.meta.shop1 = S.meta.house1 = S.meta.final1 = true; persist('meta');

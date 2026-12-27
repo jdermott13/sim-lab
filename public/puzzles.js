@@ -413,8 +413,8 @@ SL.starterPuzzles = function () {
       '.@@@@@@@@@@@@@@@@.',
       '..................',
       '..................',
-      '..G............G..'], { goal: 'horde', mode: 'shared', time: 240, genCap: 1500, tools: T({ shoot: true }), gun: { mag: 8, spare: 16, reload: 1.2 }, horde: { rounds: 8, first: 4, more: 1, hp: 1, sp: 1, refill: false, win: 'endless', kinds: true } },
-      'Everything at once: boarded windows, one purse, paid doors, runners, brutes, and rounds that never stop. This is what the other zombie levels train for.']
+      '..G............G..'], { goal: 'horde', mode: 'shared', time: 240, genCap: 1500, tools: T({ shoot: true }), gun: { mag: 8, spare: 16, reload: 1.2 }, horde: { rounds: 5, first: 4, more: 1, hp: 1, sp: 1, refill: false, win: 'endless', kinds: true } },
+      'Everything at once: boarded windows, one purse, paid doors, runners, brutes, and rounds that never stop. Getting through round 5 counts as solved. This is what the other zombie levels train for.']
   ];
   return list.map(([name, rows, opt, blurb], i) => {
     const pz = SL.fromMap(rows, opt);
