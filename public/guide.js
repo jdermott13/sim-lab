@@ -47,6 +47,7 @@ Play puts the simulation on your map, and you can train on it from there. What t
 
 Nothing you do while playing changes what they’ve learned.`],
 ['Wild, Signals, Sumo, Trust', `Wild has no goal. The family tree shows new kinds appearing and dying out. Less food and more difference between young ones make things change faster. Nights help hunters. Armor protects but makes them slow and hungry; poison makes a hunter sick, and it stays away from poisonous ones after that.
+The land matters too. Forest and tall grass hide them, hills let them see farther, swamps slow them down, snow and thorns cost energy, lava burns, and tidal flats flood every other minute. They can sense the ground just ahead. Ready-made worlds are under the gear button.
 Signals: watch the table of words. When all three use the same sound for a spot, they have a shared word. The first sound is white, the second yellow. Sometimes it isn’t a treasure but a trap, and then the listeners should stay by the speaker.
 Sumo: a shrinking ring; a bad dash sends you out. Heavy wrestlers are hard to push but slow. Pick-ups make you big, fast or steady for a few seconds.
 Trust: change the points in the rules and see whether they get kinder or meaner. They hear from the others who can be trusted, and may refuse to deal. Refusing pays 1.5 each.`],
